@@ -65,15 +65,23 @@ jobs:
 
           to_delete = [f'original/{k}.pdf' for k in expired]
 
-          # signed/<id>/<n>.pdf + .json — remove when the original is expired or gone
+          # signed/<id>/<n>.pdf + .json — removed when their document expired,
+          # or when the signed file itself is older than KEEP_HOURS.
+          # (Never "because the original wasn't found" — a failed listing must not wipe signed copies.)
           for folder in [i['name'] for i in ls('signed') if not i.get('id')]:
-              if folder in expired or folder not in originals:
-                  to_delete += [f'signed/{folder}/{f["name"]}'
-                                for f in ls(f'signed/{folder}') if f.get('id')]
+              for f in ls(f'signed/{folder}'):
+                  if f.get('id') and (folder in expired or age_hours(f) > KEEP):
+                      to_delete.append(f'signed/{folder}/{f["name"]}')
 
           print(f'{len(originals)} documents, {len(expired)} expired, {len(to_delete)} files to delete')
           for i in range(0, len(to_delete), 500):
               req('DELETE', f'/storage/v1/object/{B}', {'prefixes': to_delete[i:i + 500]})
+
+          # the shared document list (table esign_docs)
+          from datetime import timedelta
+          from urllib.parse import quote
+          cutoff = (datetime.now(timezone.utc) - timedelta(hours=KEEP)).isoformat()
+          req('DELETE', f'/rest/v1/esign_docs?created_at=lt.{quote(cutoff)}')
           print('Cleanup done')
           EOF
 
