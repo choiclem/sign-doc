@@ -435,7 +435,7 @@ async function renderDocs(){
         try{ saveBlob(new Blob([await getSignedBytes(d.id, n)], { type: 'application/pdf' }), d.name.replace(/\.pdf$/i, '') + ' - SIGNED.pdf'); }
         catch(e){ alert(e.message); }
       };
-      row.querySelector('.db').prepend(b);
+      const db = row.querySelector('.db'); db.innerHTML = ''; db.appendChild(b); // signed: download only, no Copy link
     });
   }
 }
