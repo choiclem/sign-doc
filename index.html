@@ -74,6 +74,9 @@ section.sec{background:var(--surface);border-top:1px solid var(--line);border-bo
 .sec-head .n{font:700 19px/1.2 var(--cond)}
 .sec-head .state{font-size:13px;font-weight:600;white-space:nowrap}
 .sec-head .linkbtn{color:#1a1a1a;font-size:14px;padding:0}
+.sec-head.dark{background:var(--charcoal);color:#fff;border-bottom:4px solid var(--orange)}
+.sec-head.dark .linkbtn{color:#fff}
+.doc .nm small strong{color:var(--text);font-weight:700}
 .sec-body{padding:16px}
 @media (min-width:700px){
   main{padding:8px 16px 32px}
@@ -203,7 +206,7 @@ section.sec{background:var(--surface);border-top:1px solid var(--line);border-bo
   </section>
 
   <section class="sec">
-    <div class="sec-head"><h3>Sent documents</h3><button class="linkbtn" id="refreshBtn" type="button">Refresh</button></div>
+    <div class="sec-head dark"><h3>Signed documents</h3><button class="linkbtn" id="refreshBtn" type="button">Refresh</button></div>
     <div class="sec-body">
       <div id="docList" class="doclist"><div class="note">Nothing sent yet.</div></div>
       <div class="hint">Saved on this device only. Files are deleted automatically 24 hours after upload — download signed copies before then.</div>
@@ -406,7 +409,7 @@ async function renderDocs(){
     const dt = new Date(d.created).toLocaleDateString('en-NZ');
     const left = KEEP_HOURS - (Date.now() - new Date(d.created)) / 3.6e6;
     const expired = left <= 0;
-    row.innerHTML = `<div class="dh"><div class="nm"><b title="${esc(d.name)}">${esc(d.name)}</b><small>Sent${d.from ? ' by ' + esc(d.from) : ''} ${dt} · ${expired ? 'expired' : 'expires in ' + Math.ceil(left) + 'h'}</small></div>
+    row.innerHTML = `<div class="dh"><div class="nm"><b title="${esc(d.name)}">${esc(d.name)}</b><small>${d.from ? '<strong>Sent by ' + esc(d.from) + '</strong> · ' : 'Sent '}${dt} · ${expired ? 'expired' : 'expires in ' + Math.ceil(left) + 'h'}</small></div>
       <span class="tag${expired ? ' exp' : ''}">${expired ? 'Expired' : 'Checking…'}</span></div>
       <div class="db">${expired ? '' : '<button class="btn btn-ghost btn-sm" data-a="copy" type="button">Copy link</button>'}</div>
       <button class="rm" data-a="del" type="button">Remove from list</button>`;
@@ -420,7 +423,7 @@ async function renderDocs(){
       if (!n){ tag.textContent = 'Waiting'; return; }
       const m = await getMeta(d.id, n);
       tag.className = 'tag ok'; tag.textContent = 'Signed' + (n > 1 ? ` ×${n}` : '');
-      if (m) row.querySelector('.nm small').textContent = `${d.from ? 'Sent by ' + d.from + ' · ' : ''}Signed by ${m.name} · ${fmtStamp(m.signedAt)} · expires in ${Math.ceil(left)}h`;
+      if (m) row.querySelector('.nm small').innerHTML = `${d.from ? '<strong>Sent by ' + esc(d.from) + '</strong> · ' : ''}Signed by ${esc(m.name)} · ${fmtStamp(m.signedAt)} · expires in ${Math.ceil(left)}h`;
       const b = document.createElement('button'); b.className = 'btn btn-primary btn-sm'; b.type = 'button'; b.textContent = 'Download signed PDF';
       b.onclick = async () => {
         try{ saveBlob(new Blob([await getSignedBytes(d.id, n)], { type: 'application/pdf' }), d.name.replace(/\.pdf$/i, '') + ' - SIGNED.pdf'); }
