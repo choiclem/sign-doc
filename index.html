@@ -221,7 +221,7 @@ section.sec{background:var(--surface);border-top:1px solid var(--line);border-bo
       <button class="tool" data-t="sig" type="button">Sign</button>
       <button class="tool" data-t="name" type="button">Name</button>
       <button class="tool" data-t="date" type="button">Date</button>
-      <button class="tool" data-t="text" type="button">+ Text</button>
+      <button class="tool" id="editInfo" type="button">Details</button>
     </div>
     <div id="hint">Loading document…</div>
   </div>
@@ -233,7 +233,7 @@ section.sec{background:var(--surface);border-top:1px solid var(--line);border-bo
     <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
   </div>
   <div id="bottombar"><div class="in">
-    <button class="btn btn-ghost" id="editInfo" type="button">Details</button>
+    <button class="btn btn-dark" id="otherBtn" type="button">Other to sign</button>
     <button class="btn btn-primary" id="finishBtn" type="button" disabled>Finish &amp; submit</button>
   </div></div>
 </div>
@@ -252,6 +252,7 @@ section.sec{background:var(--surface);border-top:1px solid var(--line);border-bo
     <div class="err" id="infoErr" role="alert"></div>
     <div class="ft">
       <button class="btn btn-ghost" id="clearPad" type="button">Clear</button>
+      <button class="btn btn-ghost hidden" id="infoCancel" type="button">Cancel</button>
       <button class="btn btn-primary" id="infoOk" type="button">Continue</button>
     </div>
   </div>
@@ -439,7 +440,11 @@ async function renderDocs(){
    =================================================================== */
 let pdfBytes = null, pdfDoc = null, pageInfo = [];   // pageInfo[i] = {wPt,hPt,el}
 let origBytes = null, ver = 0, baseVer = 0, zoom = 1, rendering = false;          // ver = latest signed version, baseVer = version being shown (0 = original)
-let info = { name: '', date: '', sigPng: null, sigRatio: 3 };
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const blankSigner = () => ({ id: newId(), name: '', date: todayIso(), sigPng: null, sigRatio: 3 });
+let info = blankSigner();   // the person signing right now
+let draft = null;           // the person being edited in the details sheet
+let signers = [];           // everyone who has entered details on this device
 let items = [], tool = null, selId = null, signedBlob = null;
 
 async function initSigner(){
@@ -465,7 +470,12 @@ async function initSigner(){
   openInfo();
 
   document.querySelectorAll('.tool[data-t]').forEach(b => b.onclick = () => setTool(tool === b.dataset.t ? null : b.dataset.t));
-  $('editInfo').onclick = openInfo;
+  $('editInfo').onclick = () => openInfo('edit');
+  $('otherBtn').onclick = () => {
+    if (!info.name){ openInfo('edit'); return; }
+    openInfo('new');
+  };
+  $('infoCancel').onclick = () => { draft = null; show($('infoModal'), false); };
   $('finishBtn').onclick = finish;
   // re-render only when the width really changes (phone address bar show/hide fires resize too)
   let rt, lastW = window.innerWidth;
@@ -531,12 +541,19 @@ const pxPerPt = pi => pi.el.clientWidth / pi.wPt;
 
 /* ---------- details modal + signature pad ---------- */
 let padCtx, padDrawn = false, padInit = false;
-function openInfo(){
+/* mode 'edit' = change the current person's details, 'new' = next person signs */
+function openInfo(mode = 'edit'){
+  draft = mode === 'new' ? blankSigner() : info;
+  const isNew = mode === 'new';
+  $('infoTitle').textContent = isNew ? 'Next person to sign' : (info.name ? 'Your details' : 'Sign document');
+  $('inName').value = draft.name;
+  $('inDate').value = draft.date || todayIso();
+  $('infoErr').textContent = '';
+  show($('infoCancel'), !!info.name);           // nothing to go back to on first open
   show($('infoModal'));
-  $('inName').value = info.name;
-  if (!info.date){ const d = new Date(); $('inDate').value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-  else $('inDate').value = info.date;
   setupPad();
+  if (draft.sigPng) $('padPh').textContent = 'Signature saved — draw again to replace it';
+  else $('padPh').textContent = 'Sign here';
 }
 function setupPad(){
   const cv = $('pad'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -569,18 +586,22 @@ function trimmedSig(){
 }
 function submitInfo(){
   const name = $('inName').value.trim(), date = $('inDate').value, err = $('infoErr');
-  const msg = !name ? 'Please enter your name.' : !date ? 'Please pick a date.' : (!padDrawn && !info.sigPng) ? 'Please draw your signature.' : '';
+  const p = draft || info;
+  const msg = !name ? 'Please enter your name.' : !date ? 'Please pick a date.' : (!padDrawn && !p.sigPng) ? 'Please draw your signature.' : '';
   if (msg){ err.textContent = msg; return; }
   err.textContent = '';
-  info.name = name; info.date = date;
-  if (padDrawn){ const s = trimmedSig(); if (s){ info.sigPng = s.png; info.sigRatio = s.ratio; } }
+  p.name = name; p.date = date;
+  if (padDrawn){ const s = trimmedSig(); if (s){ p.sigPng = s.png; p.sigRatio = s.ratio; } }
+  if (!signers.includes(p)) signers.push(p);
+  info = p; draft = null;
   show($('infoModal'), false);
-  // update items already placed
-  items.forEach(it => {
-    if (it.type === 'sig'){ it.src = info.sigPng; it.h = it.w / info.sigRatio; }
-    if (it.type === 'name' || it.type === 'date'){ const t = textImg(it.type === 'name' ? info.name : fmtDate(info.date)); const h = it.h; it.src = t.png; it.w = h * t.ratio; }
+  // update only this person's items already placed (other people's stay as they signed)
+  items.filter(it => it.signer === p.id).forEach(it => {
+    if (it.type === 'sig'){ it.src = p.sigPng; it.h = it.w / p.sigRatio; }
+    if (it.type === 'name' || it.type === 'date'){ const t = textImg(it.type === 'name' ? p.name : fmtDate(p.date)); const h = it.h; it.src = t.png; it.w = h * t.ratio; }
     drawItem(it);
   });
+  select(null);
   setTool('sig');
 }
 function fmtDate(iso){ const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
@@ -601,7 +622,8 @@ function setTool(t){
   document.querySelectorAll('.tool[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   pageInfo.forEach(p => p.el.classList.toggle('placing', !!t));
   const h = $('hint'); h.classList.toggle('act', !!t);
-  h.textContent = t ? `Tap on the document to place the ${({ sig: 'signature', name: 'name', date: 'date', text: 'text' })[t]}.` : 'Drag to move · corner ⤡ to resize · ✕ to delete';
+  const who = info.name ? info.name + ': ' : '';
+  h.textContent = t ? `${who}tap on the document to place the ${({ sig: 'signature', name: 'name', date: 'date', text: 'text' })[t]}.` : `${info.name ? 'Signing as ' + info.name + ' · ' : ''}drag to move · ⤡ resize · ✕ delete`;
 }
 function onPageClick(e, pi){
   if (e.target.closest('.item')) return;
@@ -610,7 +632,7 @@ function onPageClick(e, pi){
   const b = pi.el.getBoundingClientRect(), k = pxPerPt(pi);
   const cx = (e.clientX - b.left) / k, cy = (e.clientY - b.top) / k;
   const f = pi.wPt / A4_W; // scale defaults to page size
-  let it = { id: newId(), page: pi.idx, type: tool };
+  let it = { id: newId(), page: pi.idx, type: tool, signer: info.id };
   if (tool === 'sig'){ it.src = info.sigPng; it.w = DEF.sigW * f; it.h = it.w / info.sigRatio; }
   else {
     let txt = tool === 'name' ? info.name : tool === 'date' ? fmtDate(info.date) : prompt('Text to add:', '');
@@ -699,10 +721,11 @@ async function finish(){
       try{ await upload(`signed/${DOC}/${n}.pdf`, signedBlob, 'application/pdf'); break; }
       catch(e){ if (/(409|exists|Duplicate)/i.test(e.message) && tries++ < 5){ n++; continue; } throw e; }
     }
-    const meta = { name: info.name, date: info.date, signedAt: new Date().toISOString(), version: n, basedOn: baseVer };
+    const names = signers.filter(p => items.some(it => it.signer === p.id)).map(p => p.name);
+    const meta = { name: names.join(', ') || info.name, signers: names, date: info.date, signedAt: new Date().toISOString(), version: n, basedOn: baseVer };
     try{ await upload(`signed/${DOC}/${n}.json`, new Blob([JSON.stringify(meta)], { type: 'application/json' }), 'application/json'); }catch(e){}
     show($('hdr'), false); show($('signerView'), false); show($('doneView')); window.scrollTo(0, 0);
-    $('doneInfo').innerHTML = `<b>Signed</b> by ${esc(info.name)}, ${fmtStamp(meta.signedAt)}`;
+    $('doneInfo').innerHTML = `<b>Signed</b> by ${esc(meta.name)}, ${fmtStamp(meta.signedAt)}`;
     $('againBtn').onclick = () => location.reload();
   }catch(e){
     alert('Could not submit: ' + e.message);
