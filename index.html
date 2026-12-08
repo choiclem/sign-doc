@@ -444,7 +444,14 @@ async function renderDocs(){
     const expired = left <= 0;
     row.innerHTML = `<div class="dh"><div class="nm"><b title="${esc(d.name)}">${esc(d.name)}</b><small>${d.from ? '<strong>Sent by ' + esc(d.from) + '</strong> · ' : 'Sent '}${dt} · ${expired ? 'expired' : 'expires in ' + Math.ceil(left) + 'h'}</small></div>
       <span class="tag${expired ? ' exp' : ''}">${expired ? 'Expired' : 'Checking…'}</span></div>
-      <div class="db">${expired ? '' : '<button class="btn btn-ghost btn-sm" data-a="copy" type="button">Copy link</button>'}</div>`;
+      <div class="db">${expired ? '' : '<button class="btn btn-ghost btn-sm" data-a="copy" type="button">Copy link</button>'}</div>
+      <button class="rm" data-a="del" type="button">Remove from list</button>`;
+    row.querySelector('[data-a=del]').onclick = async () => {
+      if (!confirm(`Remove "${d.name}" from the list for everyone?`)) return;
+      try{ await db('DELETE', `?id=eq.${encodeURIComponent(d.id)}`, null, 'return=minimal'); row.remove(); toast('Removed');
+        if (!box.children.length) box.innerHTML = '<div class="note">Nothing sent yet.</div>'; }
+      catch(e){ alert(e.message); }
+    };
     if (!expired) row.querySelector('[data-a=copy]').onclick = async () => {
       try{ await navigator.clipboard.writeText(linkFor(d)); toast('Link copied'); }catch(e){ prompt('Copy this link:', linkFor(d)); }
     };
