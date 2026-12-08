@@ -209,7 +209,7 @@ section.sec{background:var(--surface);border-top:1px solid var(--line);border-bo
     <div class="sec-head dark"><h3>Signed documents</h3><button class="linkbtn" id="refreshBtn" type="button">Refresh</button></div>
     <div class="sec-body">
       <div id="docList" class="doclist"><div class="note">Nothing sent yet.</div></div>
-      <div class="hint">Saved on this device only. Files are deleted automatically 24 hours after upload — download signed copies before then.</div>
+      <div class="hint">Saved on this device only. Documents and this list are cleared 24 hours after upload — download signed copies before then.</div>
     </div>
   </section>
 </main>
@@ -351,10 +351,9 @@ const loadDocs = () => { try{ return JSON.parse(localStorage.getItem(LS)) || [];
 const saveDocs = d => { try{ localStorage.setItem(LS, JSON.stringify(d)); }catch(e){} };
 const linkFor = d => `${location.origin}${location.pathname}?doc=${d.id}&n=${encodeURIComponent(d.name)}${d.from ? '&f=' + encodeURIComponent(d.from) : ''}`;
 
-const LS_FROM = 'argus-esign-from';
 function initSender(){
   show($('senderView')); show($('cfgErr'), !cfgOK);
-  try{ $('fromName').value = localStorage.getItem(LS_FROM) || ''; }catch(e){}
+  $('fromName').value = '';
   $('fromName').oninput = () => { $('fromName').parentNode.classList.remove('bad'); $('fromErr').textContent = ''; };
   const drop = $('drop'), file = $('file');
   drop.onclick = () => { if (needFrom()) file.click(); };
@@ -387,7 +386,6 @@ async function doUpload(f){
   if (!cfgOK) return alert('Fill in SUPABASE_URL and SUPABASE_KEY first.');
   if (!needFrom()) return;
   const from = $('fromName').value.trim();
-  try{ localStorage.setItem(LS_FROM, from); }catch(e){}
   if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return alert('Please choose a PDF file.');
   const st = $('upStatus'); st.className = 'status'; st.textContent = 'Uploading ' + f.name + '…';
   try{
@@ -397,12 +395,17 @@ async function doUpload(f){
     const docs = loadDocs(); docs.unshift(d); saveDocs(docs);
     $('linkOut').textContent = linkFor(d); show($('linkCard'));
     st.className = 'status ok'; st.textContent = 'Uploaded ✓ ' + f.name;
+    $('fromName').value = '';
     renderDocs();
   }catch(e){ st.className = 'status bad'; st.textContent = e.message; }
 }
 
 async function renderDocs(){
-  const docs = loadDocs(), box = $('docList');
+  // drop entries older than KEEP_HOURS — their files are gone from storage too
+  const all = loadDocs();
+  const docs = all.filter(d => Date.now() - new Date(d.created) < KEEP_HOURS * 3.6e6);
+  if (docs.length !== all.length) saveDocs(docs);
+  const box = $('docList');
   if (!docs.length){ box.innerHTML = '<div class="note">Nothing sent yet.</div>'; return; }
   box.innerHTML = '';
   for (const d of docs){
