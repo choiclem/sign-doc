@@ -1,159 +1,274 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2E2E2E">
 <title>Argus e-Sign</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
 <style>
-/* ============================================================
-   CONFIG is in the script at the bottom (SUPABASE_URL / KEY)
-   ============================================================ */
-:root{--red:#c8102e;--ink:#1d1d1f;--mute:#6b6b70;--line:#d9d9de;--bg:#f2f2f5;--blue:#1d4ed8}
-*{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
-header{background:#fff;border-bottom:3px solid var(--red);padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:50}
-header b{font-size:18px;letter-spacing:.5px}
-header span{color:var(--mute);font-size:13px}
-.wrap{max-width:720px;margin:0 auto;padding:16px}
-.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-h2{font-size:17px;margin:0 0 12px}
-label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
-input[type=text],input[type=date]{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:#fff}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 16px;font-size:15px;font-weight:600;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer}
-.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
-.btn.small{padding:7px 10px;font-size:13px}
-.btn:disabled{opacity:.5;cursor:default}
-.btn.full{width:100%}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-.drop{border:2px dashed var(--line);border-radius:12px;padding:28px 12px;text-align:center;color:var(--mute);cursor:pointer}
-.drop.over{border-color:var(--red);background:#fff5f6}
-.linkbox{word-break:break-all;background:var(--bg);padding:10px;border-radius:8px;font-size:14px;margin:8px 0}
-.doc{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
-.doc:first-child{border-top:0}
-.doc .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tag{font-size:12px;padding:3px 8px;border-radius:20px;background:#eee;color:var(--mute);white-space:nowrap}
-.tag.ok{background:#dcfce7;color:#166534}
+/* Design matches "Argus Service report online". CONFIG is in the script at the bottom. */
+:root{
+  --orange:#F58220; --charcoal:#2E2E2E;
+  --bg:#F3F3F1; --surface:#FFFFFF; --panel:#F5F5F4; --line:#D9D9D6;
+  --text:#1F1F1F; --muted:#5E5E5B; --pen:#0D1F73; --stop:#C62828; --stop-bg:#FDECEC;
+  --ok:#1E6B3A; --ok-bg:#E8F3EC; --lock-bg:#EEF0F6;
+  --focus:#0D1F73;
+  --font:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  box-sizing:border-box;
+}
+html{color-scheme:light;-webkit-text-size-adjust:100%}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--text);font:400 16px/1.45 var(--font);overflow-x:hidden}
+button,input,textarea,select{font:inherit;color:inherit;margin:0}
+button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .hidden{display:none!important}
-.note{font-size:13px;color:var(--mute);line-height:1.5}
-.err{background:#fff1f2;color:#9f1239;padding:12px;border-radius:8px;font-size:14px;line-height:1.5}
 
-/* signature pad */
-.padwrap{border:1px solid var(--line);border-radius:8px;background:#fff;position:relative;touch-action:none}
-#pad{width:100%;height:180px;display:block;touch-action:none}
-.padwrap .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#bbb;pointer-events:none;font-size:15px}
-.padline{position:absolute;left:16px;right:16px;bottom:38px;border-bottom:1px solid #e3e3e3;pointer-events:none}
+/* Form controls */
+.f{min-width:0}
+.f label{display:block;font-size:14px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.f input{display:block;width:100%;min-width:0;min-height:48px;padding:11px 12px;border:1.5px solid var(--line);border-radius:6px;background:var(--panel);font-size:17px;color:var(--pen)}
+.f input:focus{border-color:var(--orange);background:var(--surface);outline:none}
+.f input::placeholder{color:#9A9A96}
+@supports (-webkit-touch-callout:none){input[type=date]{-webkit-appearance:none;appearance:none;text-align:left}}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
 
-/* overlay modal */
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:flex-end;justify-content:center}
-.modal .sheet{background:#fff;width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto}
-@media(min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:16px}}
+.btn{appearance:none;-webkit-appearance:none;border:0;border-radius:6px;padding:13px 16px;font-weight:600;font-size:17px;cursor:pointer;min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;text-decoration:none;line-height:1.2}
+.btn-primary{background:var(--orange);color:#1a1a1a}
+.btn-dark{background:var(--charcoal);color:#fff}
+.btn-ghost{background:var(--surface);border:1.5px solid var(--line);color:var(--text)}
+.btn-block{width:100%}
+.btn-sm{min-height:40px;padding:7px 11px;font-size:14px}
+.btn:disabled{opacity:.6}
+.linkbtn{background:none;border:0;padding:6px 0;color:var(--stop);font-weight:600;font-size:15px;cursor:pointer;text-decoration:underline}
 
-/* signing view */
-#toolbar{position:sticky;top:51px;z-index:40;background:#fff;border-bottom:1px solid var(--line);padding:8px;display:flex;gap:6px;overflow-x:auto}
-.tool{flex:0 0 auto;padding:9px 12px;border:1px solid var(--line);background:#fff;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
-.tool.on{background:var(--blue);border-color:var(--blue);color:#fff}
-#hint{text-align:center;font-size:13px;color:var(--mute);padding:8px}
-#hint.act{color:var(--blue);font-weight:600}
-#pages{padding:8px 8px 120px}
-.page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+/* Landing-style screens (done / error) */
+.landing{min-height:100vh;min-height:100svh;display:flex;align-items:center;justify-content:center;padding:28px 20px}
+.land{width:100%;max-width:420px}
+.land .logo{display:block;width:210px;max-width:60%;height:auto;margin:0 0 26px}
+.land h1{font:700 36px/1.05 var(--cond);margin:0 0 8px}
+.land .sub{color:var(--muted);margin:0 0 22px}
+.okbox{background:var(--ok-bg);border:1.5px solid #B9D5C3;border-radius:8px;padding:12px 14px;margin:0 0 22px;font-size:16px}
+.okbox b{color:var(--ok)}
+.stopbox{background:var(--stop-bg);border-left:4px solid var(--stop);border-radius:4px;padding:12px 14px;color:var(--stop);font-weight:600}
+.stopbox small{display:block;font-weight:500;color:var(--muted);margin-top:4px}
+
+/* Header (not sticky) */
+header.top{background:var(--charcoal);color:#fff;border-bottom:4px solid var(--orange)}
+header.top .in{max-width:680px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+header.top h2{font:700 21px/1.1 var(--cond);margin:0;flex:1;min-width:0}
+header.top h2 small{display:block;font:400 14px/1.35 var(--font);color:#CFCFCF;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Sections: full-bleed on phones, cards on wide screens */
+main{max-width:680px;margin:0 auto;padding:0 0 28px}
+section.sec{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:10px 0}
+.sec-head{background:var(--orange);color:#1a1a1a;padding:9px 16px;display:flex;align-items:baseline;gap:8px}
+.sec-head h3{font:700 19px/1.2 var(--cond);margin:0;flex:1}
+.sec-head .n{font:700 19px/1.2 var(--cond)}
+.sec-head .state{font-size:13px;font-weight:600;white-space:nowrap}
+.sec-head .linkbtn{color:#1a1a1a;font-size:14px;padding:0}
+.sec-body{padding:16px}
+@media (min-width:700px){
+  main{padding:8px 16px 32px}
+  section.sec{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin:14px 0}
+}
+.hint{font-size:13px;color:var(--muted);margin-top:8px}
+.note{font-size:14px;color:var(--muted)}
+.locknote{background:var(--lock-bg);border-left:4px solid var(--pen);color:var(--pen);font-size:14px;font-weight:600;padding:9px 12px;border-radius:4px}
+.issues{padding:12px 12px 12px 14px;background:var(--stop-bg);border-left:4px solid var(--stop);border-radius:4px;color:var(--stop);font-weight:600;font-size:15px}
+
+/* Sender: upload + link + list */
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:120px;border:1.5px dashed #BDBDB9;border-radius:8px;background:var(--panel);color:#6b6b6b;font-size:16px;font-weight:600;cursor:pointer;padding:16px}
+.drop .plus{font-size:30px;line-height:1;color:var(--muted)}
+.drop small{font-weight:500;font-size:14px}
+.drop.over{border-color:var(--orange);background:#FFF1E3}
+.status{font-size:15px;font-weight:600;margin-top:10px;min-height:20px}
+.status.ok{color:var(--ok)} .status.bad{color:var(--stop)}
+.linkbox{word-break:break-all;background:var(--lock-bg);border:1.5px solid var(--line);border-radius:6px;padding:11px 12px;font-size:15px;color:var(--pen);margin-bottom:12px}
+.actions{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.doclist{display:grid;gap:10px}
+.doc{border:1.5px solid var(--line);border-radius:8px;padding:12px}
+.doc .dh{display:flex;align-items:flex-start;gap:8px}
+.doc .nm{flex:1;min-width:0}
+.doc .nm b{display:block;font:700 17px/1.2 var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .nm small{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.doc .db{display:flex;gap:8px;margin-top:10px}
+.doc .db .btn{flex:1}
+.tag{flex:none;font-size:13px;font-weight:700;padding:3px 8px;border-radius:4px;background:var(--panel);color:var(--muted);white-space:nowrap}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}
+.tag.exp{background:var(--stop-bg);color:var(--stop)}
+.rm{background:none;border:0;color:var(--muted);font-size:14px;font-weight:600;text-decoration:underline;cursor:pointer;padding:6px 0}
+
+/* Modals: bottom sheet on phones */
+.modal{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--surface);width:100%;max-width:640px;border-radius:14px 14px 0 0;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;max-height:100%;padding-bottom:env(safe-area-inset-bottom,0px);box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+@media (min-width:700px){.modal{align-items:center;padding:16px}.sheet{border-radius:10px;padding-bottom:0}}
+.sheet .hd{background:var(--charcoal);color:#fff;padding:14px 16px;border-bottom:4px solid var(--orange)}
+.sheet .hd h4{margin:0;font:700 22px/1.1 var(--cond)}
+.sheet .hd p{margin:4px 0 0;color:#D6D6D6;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sheet .f{margin:14px 16px 0}
+.sheet .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 16px 0}
+.sheet .pair .f{margin:0}
+@media (max-width:389px){.sheet .pair{grid-template-columns:1fr}}
+.sheet .siglbl{display:flex;align-items:baseline;justify-content:space-between;margin:14px 16px 0;font-size:14px;font-weight:600;color:var(--muted)}
+.sheet .decl{margin:10px 16px 0;font-size:14px;color:var(--muted)}
+.sheet .err{color:var(--stop);font-size:14px;font-weight:600;min-height:18px;margin:6px 16px 0}
+.sheet .ft{display:flex;gap:8px;padding:8px 16px 16px}
+.sheet .ft .btn{flex:1}
+.pad-wrap{position:relative;margin:6px 16px 0;border:1.5px solid var(--line);border-radius:8px;background:#fff;touch-action:none;overflow:hidden}
+.pad-wrap canvas{display:block;width:100%;height:190px;touch-action:none;cursor:crosshair}
+.pad-wrap .base{position:absolute;left:6%;right:6%;bottom:26%;border-bottom:1.5px solid #c9c9c9;pointer-events:none}
+.pad-wrap .x{position:absolute;left:3%;bottom:27%;color:#9a9a9a;font-weight:700;pointer-events:none}
+.pad-wrap .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9A9A96;font-weight:600;pointer-events:none}
+@media (orientation:landscape) and (max-height:500px){.pad-wrap canvas{height:140px}}
+
+/* Signer: toolbar + document */
+#signTop{position:sticky;top:0;z-index:40;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 2px 6px rgba(0,0,0,.06)}
+#toolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.tool{min-height:52px;border:0;border-left:1px solid var(--line);background:var(--surface);font:700 18px/1 var(--cond);color:var(--text);cursor:pointer;padding:0 4px;white-space:nowrap}
+.tool:first-child{border-left:0}
+.tool.on{background:var(--pen);color:#fff}
+#hint{text-align:center;font-size:14px;color:var(--muted);padding:7px 10px;font-weight:500}
+#hint.act{color:var(--pen);font-weight:700;background:var(--lock-bg)}
+.banner{display:flex;gap:10px;align-items:center;background:var(--ok-bg);border-bottom:1.5px solid #B9D5C3;padding:10px 16px;font-size:15px}
+.banner b{color:var(--ok)}
+.banner small{display:block;color:var(--muted);font-size:13px}
+#pages{padding:10px 8px 150px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.page{position:relative;margin:0 auto 14px;flex:none;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.22)}
 .page canvas{display:block;width:100%;height:auto}
-.page.placing{cursor:crosshair;outline:3px solid rgba(29,78,216,.35)}
+.page.placing{cursor:crosshair;outline:3px solid rgba(245,130,32,.55)}
 .pno{position:absolute;right:6px;bottom:4px;font-size:11px;color:#999}
-.item{position:absolute;outline:1.5px dashed var(--blue);touch-action:none;cursor:move;user-select:none}
+.item{position:absolute;outline:1.5px dashed var(--pen);touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}
 .item img{width:100%;height:100%;display:block;pointer-events:none}
-.item .x,.item .rs{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;touch-action:none}
-.item .x{top:-13px;right:-13px;background:var(--red);cursor:pointer}
-.item .rs{bottom:-13px;right:-13px;cursor:nwse-resize}
+.item .x,.item .rs{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--pen);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;touch-action:none;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.item .x{top:-14px;right:-14px;background:var(--stop);cursor:pointer}
+.item .rs{bottom:-14px;right:-14px;cursor:nwse-resize}
 .item:not(.sel) .x,.item:not(.sel) .rs{display:none}
-.item:not(.sel){outline-color:rgba(29,78,216,.35)}
-#bottombar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
-#bottombar .btn{flex:1}
-.spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+.item:not(.sel){outline-color:rgba(13,31,115,.35)}
+@media (pointer:coarse){
+  .item .x,.item .rs{width:34px;height:34px;font-size:16px}
+  .item .x{top:-18px;right:-18px}
+  .item .rs{bottom:-18px;right:-18px}
+}
+#zoomBox{position:fixed;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:44;display:flex;flex-direction:column;gap:6px}
+#zoomBox button{width:46px;height:46px;border-radius:50%;border:1.5px solid var(--line);background:var(--surface);font:700 22px/1 var(--font);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
+#zoomBox #zoomLbl{font-size:13px}
+#bottombar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--surface);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+#bottombar .in{max-width:680px;margin:0 auto;display:flex;gap:8px}
+#bottombar #finishBtn{flex:1}
+.spin{display:inline-block;width:18px;height:18px;border:2.5px solid rgba(0,0,0,.25);border-top-color:#1a1a1a;border-radius:50%;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-.center{text-align:center}
-.banner{background:#dcfce7;color:#166534;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid #bbf7d0}
-.banner small{color:#3f7a52}
+.toast{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top,0px));z-index:60;background:var(--charcoal);color:#fff;padding:11px 16px;border-radius:8px;font-weight:600;width:max-content;max-width:calc(100vw - 32px);text-align:center}
+@media (prefers-reduced-motion:no-preference){.toast{animation:pop .18s ease-out}@keyframes pop{from{opacity:0;transform:translate(-50%,-8px)}}}
 </style>
 </head>
 <body>
-<header><b>ARGUS</b><span id="hdrSub">e-Sign</span></header>
+
+<header class="top" id="hdr"><div class="in">
+  <h2>Argus e-Sign<small id="hdrSub">Send a PDF for signature</small></h2>
+</div></header>
 
 <!-- =============== SENDER VIEW =============== -->
-<div id="senderView" class="wrap hidden">
-  <div id="cfgErr" class="err hidden" style="margin-bottom:14px">
-    <b>Setup needed.</b> Open this file and fill in <code>SUPABASE_URL</code> and <code>SUPABASE_KEY</code> at the top of the script.
-  </div>
-  <div class="card">
-    <h2>1. Upload a PDF to be signed</h2>
-    <div id="drop" class="drop">Tap to choose a PDF<br><small>or drag it here</small></div>
-    <input id="file" type="file" accept="application/pdf" class="hidden">
-    <div id="upStatus" class="note" style="margin-top:10px"></div>
-  </div>
-  <div id="linkCard" class="card hidden">
-    <h2>2. Send this link</h2>
-    <div id="linkOut" class="linkbox"></div>
-    <div class="row">
-      <button class="btn" id="copyBtn">Copy link</button>
-      <button class="btn sec" id="shareBtn">Share…</button>
+<main id="senderView" class="hidden">
+  <section class="sec">
+    <div class="sec-head"><span class="n">1</span><h3>Upload PDF</h3></div>
+    <div class="sec-body">
+      <div class="issues hidden" id="cfgErr" style="margin-bottom:12px">Setup needed: fill in SUPABASE_URL and SUPABASE_KEY in this file.</div>
+      <div class="f" id="fromBox" style="margin-bottom:14px"><label for="fromName">Your name (sender)</label>
+        <input id="fromName" autocomplete="name" autocapitalize="words" maxlength="50" placeholder="First and last name">
+        <div class="status bad" id="fromErr" style="margin-top:5px;min-height:0;font-size:14px"></div></div>
+      <button type="button" id="drop" class="drop"><span class="plus">+</span>Tap to choose a PDF<small>or drag it here</small></button>
+      <input id="file" type="file" accept="application/pdf" class="hidden">
+      <div id="upStatus" class="status"></div>
     </div>
-  </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
-      <h2 style="margin:0">Sent documents</h2>
-      <button class="btn sec small" id="refreshBtn">Refresh</button>
+  </section>
+
+  <section class="sec hidden" id="linkCard">
+    <div class="sec-head"><span class="n">2</span><h3>Send the link</h3></div>
+    <div class="sec-body">
+      <div id="linkOut" class="linkbox"></div>
+      <div class="actions">
+        <button class="btn btn-primary" id="copyBtn" type="button">Copy link</button>
+        <button class="btn btn-dark" id="shareBtn" type="button">Share…</button>
+      </div>
+      <div class="hint">The person opens the link on their phone, signs, and the signed PDF appears below.</div>
     </div>
-    <div id="docList"><div class="note">Nothing sent yet.</div></div>
-    <p class="note" style="margin-bottom:0">This list is saved on this device only. Files are deleted automatically 24 hours after upload — download signed copies before then.</p>
-  </div>
-</div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h3>Sent documents</h3><button class="linkbtn" id="refreshBtn" type="button">Refresh</button></div>
+    <div class="sec-body">
+      <div id="docList" class="doclist"><div class="note">Nothing sent yet.</div></div>
+      <div class="hint">Saved on this device only. Files are deleted automatically 24 hours after upload — download signed copies before then.</div>
+    </div>
+  </section>
+</main>
 
 <!-- =============== SIGNER VIEW =============== -->
 <div id="signerView" class="hidden">
-  <div id="toolbar">
-    <button class="tool" data-t="sig">✍️ Signature</button>
-    <button class="tool" data-t="name">Name</button>
-    <button class="tool" data-t="date">Date</button>
-    <button class="tool" data-t="text">+ Text</button>
-    <button class="tool" id="editInfo" style="margin-left:auto">Edit details</button>
+  <div id="signTop">
+    <div id="toolbar">
+      <button class="tool" data-t="sig" type="button">Sign</button>
+      <button class="tool" data-t="name" type="button">Name</button>
+      <button class="tool" data-t="date" type="button">Date</button>
+      <button class="tool" data-t="text" type="button">+ Text</button>
+    </div>
+    <div id="hint">Loading document…</div>
   </div>
   <div id="signedBanner" class="banner hidden"></div>
-  <div id="hint">Loading document…</div>
   <div id="pages"></div>
-  <div id="bottombar">
-    <button class="btn" id="finishBtn" disabled>Finish &amp; Submit</button>
+  <div id="zoomBox">
+    <button id="zoomIn" type="button" aria-label="Zoom in">+</button>
+    <button id="zoomLbl" type="button" aria-label="Fit to width">Fit</button>
+    <button id="zoomOut" type="button" aria-label="Zoom out">−</button>
   </div>
+  <div id="bottombar"><div class="in">
+    <button class="btn btn-ghost" id="editInfo" type="button">Details</button>
+    <button class="btn btn-primary" id="finishBtn" type="button" disabled>Finish &amp; submit</button>
+  </div></div>
 </div>
 
-<!-- signer details modal -->
-<div id="infoModal" class="modal hidden">
+<!-- signer details: bottom sheet -->
+<div id="infoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="sheet">
-    <h2 id="docTitle">Sign document</h2>
-    <label>Full name</label>
-    <input type="text" id="inName" autocomplete="name" placeholder="Your name">
-    <label>Date</label>
-    <input type="date" id="inDate">
-    <label>Signature <span style="float:right"><a href="#" id="clearPad" style="color:var(--red)">Clear</a></span></label>
-    <div class="padwrap"><canvas id="pad"></canvas><div class="padline"></div><div class="ph" id="padPh">Draw your signature here</div></div>
-    <div id="infoErr" class="err hidden" style="margin-top:10px"></div>
-    <button class="btn full" id="infoOk" style="margin-top:14px">Continue</button>
+    <div class="hd"><h4 id="infoTitle">Sign document</h4><p id="docTitle"></p></div>
+    <div class="pair">
+      <div class="f"><label for="inName">Your name</label><input id="inName" autocomplete="name" autocapitalize="words" maxlength="60" placeholder="First and last name"></div>
+      <div class="f"><label for="inDate">Date</label><input id="inDate" type="date"></div>
+    </div>
+    <div class="siglbl"><span>Signature</span></div>
+    <div class="pad-wrap"><div class="base"></div><div class="x">×</div><div class="ph" id="padPh">Sign here</div><canvas id="pad"></canvas></div>
+    <p class="decl">Next, tap Sign, Name or Date and tap where each goes on the document.</p>
+    <div class="err" id="infoErr" role="alert"></div>
+    <div class="ft">
+      <button class="btn btn-ghost" id="clearPad" type="button">Clear</button>
+      <button class="btn btn-primary" id="infoOk" type="button">Continue</button>
+    </div>
   </div>
 </div>
 
 <!-- done -->
-<div id="doneView" class="wrap hidden">
-  <div class="card center">
-    <div style="font-size:44px">✅</div>
-    <h2>Signed &amp; saved</h2>
-    <p id="doneInfo" style="font-weight:600"></p>
-    <p class="note">The sender now has the signed copy. You can close this page.</p>
-    <button class="btn sec full" id="againBtn">Open document again</button>
-  </div>
-</div>
+<div id="doneView" class="landing hidden"><div class="land">
+  <img class="logo" src="data:image/png;base64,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" alt="Argus Fire Protection" width="459" height="92">
+  <h1>Signed &amp; saved</h1>
+  <p class="sub">The sender now has the signed copy. You can close this page.</p>
+  <div class="okbox" id="doneInfo"></div>
+  <button class="btn btn-ghost btn-block" id="againBtn" type="button">Open document again</button>
+</div></div>
 
-<!-- error view -->
-<div id="errView" class="wrap hidden"><div class="err" id="errMsg"></div></div>
+<!-- error -->
+<div id="errView" class="landing hidden"><div class="land">
+  <img class="logo" src="data:image/png;base64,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" alt="Argus Fire Protection" width="459" height="92">
+  <h1>Argus e-Sign</h1>
+  <div class="stopbox" id="errMsg"></div>
+</div></div>
 
 <script>
 /* ======================= CONFIG ======================= */
@@ -208,7 +323,12 @@ function newId(){
   if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '');
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
 }
-function fail(msg){ ['senderView','signerView','doneView'].forEach(i => show($(i), false)); show($('infoModal'), false); $('errMsg').innerHTML = msg; show($('errView')); }
+function fail(msg){ ['hdr','senderView','signerView','doneView'].forEach(i => show($(i), false)); show($('infoModal'), false); $('errMsg').innerHTML = msg; show($('errView')); }
+let toastT;
+function toast(msg){
+  let t = document.querySelector('.toast'); if (!t){ t = document.createElement('div'); t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 2200);
+}
 function saveBlob(blob, name){
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
@@ -217,6 +337,7 @@ function saveBlob(blob, name){
 const params = new URLSearchParams(location.search);
 const DOC = params.get('doc');
 const DOCNAME = params.get('n') || 'document.pdf';
+const FROM = (params.get('f') || '').trim().slice(0, 50);
 
 /* ===================================================================
    SENDER
@@ -224,19 +345,22 @@ const DOCNAME = params.get('n') || 'document.pdf';
 const LS = 'argus-esign-docs';
 const loadDocs = () => { try{ return JSON.parse(localStorage.getItem(LS)) || []; }catch(e){ return []; } };
 const saveDocs = d => { try{ localStorage.setItem(LS, JSON.stringify(d)); }catch(e){} };
-const linkFor = d => `${location.origin}${location.pathname}?doc=${d.id}&n=${encodeURIComponent(d.name)}`;
+const linkFor = d => `${location.origin}${location.pathname}?doc=${d.id}&n=${encodeURIComponent(d.name)}${d.from ? '&f=' + encodeURIComponent(d.from) : ''}`;
 
+const LS_FROM = 'argus-esign-from';
 function initSender(){
   show($('senderView')); show($('cfgErr'), !cfgOK);
+  try{ $('fromName').value = localStorage.getItem(LS_FROM) || ''; }catch(e){}
+  $('fromName').oninput = () => { $('fromName').parentNode.classList.remove('bad'); $('fromErr').textContent = ''; };
   const drop = $('drop'), file = $('file');
-  drop.onclick = () => file.click();
+  drop.onclick = () => { if (needFrom()) file.click(); };
   drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
   drop.ondragleave = () => drop.classList.remove('over');
   drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) doUpload(e.dataTransfer.files[0]); };
   file.onchange = () => { if (file.files[0]) doUpload(file.files[0]); file.value = ''; };
   $('copyBtn').onclick = async () => {
     const t = $('linkOut').textContent;
-    try{ await navigator.clipboard.writeText(t); $('copyBtn').textContent = 'Copied ✓'; }
+    try{ await navigator.clipboard.writeText(t); $('copyBtn').textContent = 'Copied ✓'; toast('Link copied'); }
     catch(e){ prompt('Copy this link:', t); }
     setTimeout(() => $('copyBtn').textContent = 'Copy link', 1500);
   };
@@ -250,19 +374,27 @@ function initSender(){
   renderDocs();
 }
 
+function needFrom(){
+  const v = $('fromName').value.trim();
+  if (v) return true;
+  $('fromErr').textContent = 'Enter your name first.'; $('fromName').focus(); return false;
+}
 async function doUpload(f){
   if (!cfgOK) return alert('Fill in SUPABASE_URL and SUPABASE_KEY first.');
+  if (!needFrom()) return;
+  const from = $('fromName').value.trim();
+  try{ localStorage.setItem(LS_FROM, from); }catch(e){}
   if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return alert('Please choose a PDF file.');
-  const st = $('upStatus'); st.textContent = 'Uploading ' + f.name + '…';
+  const st = $('upStatus'); st.className = 'status'; st.textContent = 'Uploading ' + f.name + '…';
   try{
     const id = newId();
     await upload(`original/${id}.pdf`, f, 'application/pdf');
-    const d = { id, name: f.name, created: new Date().toISOString() };
+    const d = { id, name: f.name, from, created: new Date().toISOString() };
     const docs = loadDocs(); docs.unshift(d); saveDocs(docs);
     $('linkOut').textContent = linkFor(d); show($('linkCard'));
-    st.textContent = 'Uploaded ✓';
+    st.className = 'status ok'; st.textContent = 'Uploaded ✓ ' + f.name;
     renderDocs();
-  }catch(e){ st.innerHTML = `<span style="color:#9f1239">${e.message}</span>`; }
+  }catch(e){ st.className = 'status bad'; st.textContent = e.message; }
 }
 
 async function renderDocs(){
@@ -274,12 +406,12 @@ async function renderDocs(){
     const dt = new Date(d.created).toLocaleDateString('en-NZ');
     const left = KEEP_HOURS - (Date.now() - new Date(d.created)) / 3.6e6;
     const expired = left <= 0;
-    row.innerHTML = `<div class="nm" title="${esc(d.name)}">${esc(d.name)}<br><small style="color:#888">Sent ${dt} · ${expired ? 'expired' : 'expires in ' + Math.ceil(left) + 'h'}</small></div>
-      <span class="tag">${expired ? 'Expired' : 'checking…'}</span>
-      ${expired ? '' : '<button class="btn sec small" data-a="copy">Link</button>'}
-      <button class="btn sec small" data-a="del" title="Remove from list">✕</button>`;
+    row.innerHTML = `<div class="dh"><div class="nm"><b title="${esc(d.name)}">${esc(d.name)}</b><small>Sent${d.from ? ' by ' + esc(d.from) : ''} ${dt} · ${expired ? 'expired' : 'expires in ' + Math.ceil(left) + 'h'}</small></div>
+      <span class="tag${expired ? ' exp' : ''}">${expired ? 'Expired' : 'Checking…'}</span></div>
+      <div class="db">${expired ? '' : '<button class="btn btn-ghost btn-sm" data-a="copy" type="button">Copy link</button>'}</div>
+      <button class="rm" data-a="del" type="button">Remove from list</button>`;
     if (!expired) row.querySelector('[data-a=copy]').onclick = async () => {
-      try{ await navigator.clipboard.writeText(linkFor(d)); alert('Link copied'); }catch(e){ prompt('Copy this link:', linkFor(d)); }
+      try{ await navigator.clipboard.writeText(linkFor(d)); toast('Link copied'); }catch(e){ prompt('Copy this link:', linkFor(d)); }
     };
     row.querySelector('[data-a=del]').onclick = () => { if (confirm('Remove from this list? (The file stays in storage.)')){ saveDocs(loadDocs().filter(x => x.id !== d.id)); renderDocs(); } };
     box.appendChild(row);
@@ -288,13 +420,13 @@ async function renderDocs(){
       if (!n){ tag.textContent = 'Waiting'; return; }
       const m = await getMeta(d.id, n);
       tag.className = 'tag ok'; tag.textContent = 'Signed' + (n > 1 ? ` ×${n}` : '');
-      if (m) row.querySelector('.nm small').textContent = `Signed by ${m.name} · ${fmtStamp(m.signedAt)} · expires in ${Math.ceil(left)}h`;
-      const b = document.createElement('button'); b.className = 'btn small'; b.textContent = '⬇ PDF';
+      if (m) row.querySelector('.nm small').textContent = `${d.from ? 'Sent by ' + d.from + ' · ' : ''}Signed by ${m.name} · ${fmtStamp(m.signedAt)} · expires in ${Math.ceil(left)}h`;
+      const b = document.createElement('button'); b.className = 'btn btn-primary btn-sm'; b.type = 'button'; b.textContent = 'Download signed PDF';
       b.onclick = async () => {
         try{ saveBlob(new Blob([await getSignedBytes(d.id, n)], { type: 'application/pdf' }), d.name.replace(/\.pdf$/i, '') + ' - SIGNED.pdf'); }
         catch(e){ alert(e.message); }
       };
-      tag.after(b);
+      row.querySelector('.db').prepend(b);
     });
   }
 }
@@ -303,19 +435,19 @@ async function renderDocs(){
    SIGNER
    =================================================================== */
 let pdfBytes = null, pdfDoc = null, pageInfo = [];   // pageInfo[i] = {wPt,hPt,el}
-let origBytes = null, ver = 0, baseVer = 0;          // ver = latest signed version, baseVer = version being shown (0 = original)
+let origBytes = null, ver = 0, baseVer = 0, zoom = 1, rendering = false;          // ver = latest signed version, baseVer = version being shown (0 = original)
 let info = { name: '', date: '', sigPng: null, sigRatio: 3 };
 let items = [], tool = null, selId = null, signedBlob = null;
 
 async function initSigner(){
-  $('hdrSub').textContent = DOCNAME;
+  $('hdrSub').textContent = (FROM ? 'From ' + FROM + ' · ' : '') + DOCNAME;
   if (!cfgOK) return fail('This signing page is not configured yet.');
   show($('signerView'));
   try{
     const r = await fetch(pubUrl(`original/${DOC}.pdf`));
     if (!r.ok) throw new Error('not found');
     origBytes = new Uint8Array(await r.arrayBuffer());
-  }catch(e){ return fail('This link has expired or the document was not found.<br><small>Documents are kept for 24 hours. Please ask the sender for a new link.</small>'); }
+  }catch(e){ return fail('This link has expired or the document was not found.<small>Documents are kept for 24 hours. Please ask the sender for a new link.</small>'); }
 
   // If already signed: open the latest signed version so more can be added on top
   ver = await latestVersion(DOC);
@@ -326,19 +458,28 @@ async function initSigner(){
   await renderPages();
   showBanner();
   $('hint').textContent = 'Tap a button above, then tap where it should go.';
-  $('docTitle').textContent = DOCNAME;
+  $('docTitle').textContent = (FROM ? 'Sent by ' + FROM + ' · ' : '') + DOCNAME;
   openInfo();
 
   document.querySelectorAll('.tool[data-t]').forEach(b => b.onclick = () => setTool(tool === b.dataset.t ? null : b.dataset.t));
   $('editInfo').onclick = openInfo;
   $('finishBtn').onclick = finish;
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(rerender, 250); });
+  // re-render only when the width really changes (phone address bar show/hide fires resize too)
+  let rt, lastW = window.innerWidth;
+  window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) < 20) return; lastW = window.innerWidth; clearTimeout(rt); rt = setTimeout(rerender, 250); });
+  const ZOOMS = [1, 1.5, 2, 3];
+  const setZoom = z => { zoom = z; $('zoomLbl').textContent = z === 1 ? 'Fit' : z + '×'; rerender(true); };
+  $('zoomIn').onclick = () => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)]);
+  $('zoomOut').onclick = () => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)]);
+  $('zoomLbl').onclick = () => setZoom(1);
 }
 
 async function renderPages(){
   const box = $('pages'); box.innerHTML = ''; pageInfo = [];
-  const avail = Math.min(box.clientWidth - 16, 900);
-  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  const fit = Math.min(box.clientWidth - 16, 900);
+  const avail = Math.round(fit * zoom);
+  // sharper when zoomed, capped so long PDFs don't run phones out of memory
+  const dpr = Math.min((window.devicePixelRatio || 1) * (zoom > 1 ? 1 : 1.25), zoom > 1 ? 2 : 3);
   for (let i = 1; i <= pdfDoc.numPages; i++){
     const pg = await pdfDoc.getPage(i);
     const vp1 = pg.getViewport({ scale: 1 });
@@ -360,9 +501,9 @@ async function showBanner(){
   const b = $('signedBanner');
   if (!ver){ show(b, false); return; }
   const m = await getMeta(DOC, ver);
-  b.innerHTML = `<span style="flex:1">✅ <b>Signed</b>${m ? ` by ${esc(m.name)} · ${fmtStamp(m.signedAt)}` : ''}${ver > 1 ? ` (${ver} times)` : ''}<br>
+  b.innerHTML = `<span style="flex:1;min-width:0"><b>Signed</b>${m ? ` by ${esc(m.name)}, ${fmtStamp(m.signedAt)}` : ''}${ver > 1 ? ` (${ver} times)` : ''}
     <small>${baseVer ? 'Showing the signed copy. You can add to it and sign again.' : 'Showing the unsigned original.'}</small></span>
-    <button class="btn sec small" id="swapBase">${baseVer ? 'Use original' : 'Use signed'}</button>`;
+    <button class="btn btn-ghost btn-sm" id="swapBase" type="button">${baseVer ? 'Use original' : 'Use signed'}</button>`;
   show(b);
   $('swapBase').onclick = swapBase;
 }
@@ -376,7 +517,13 @@ async function swapBase(){
   pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
   await renderPages(); setTool(null); showBanner();
 }
-async function rerender(){ if (!pdfDoc) return; await renderPages(); items.forEach(drawItem); }
+async function rerender(keepPos){
+  if (!pdfDoc || rendering) return; rendering = true;
+  const box = $('pages'), sy = window.scrollY / Math.max(1, document.body.scrollHeight), sx = box.scrollLeft / Math.max(1, box.scrollWidth);
+  try{ await renderPages(); items.forEach(drawItem); pageInfo.forEach(p => p.el.classList.toggle('placing', !!tool)); }
+  finally{ rendering = false; }
+  if (keepPos){ window.scrollTo(0, sy * document.body.scrollHeight); box.scrollLeft = sx * box.scrollWidth; }
+}
 const pxPerPt = pi => pi.el.clientWidth / pi.wPt;
 
 /* ---------- details modal + signature pad ---------- */
@@ -392,13 +539,13 @@ function setupPad(){
   const cv = $('pad'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = r.width * dpr; cv.height = r.height * dpr;
   padCtx = cv.getContext('2d'); padCtx.scale(dpr, dpr);
-  padCtx.lineWidth = 2.6; padCtx.lineCap = 'round'; padCtx.lineJoin = 'round'; padCtx.strokeStyle = '#0b1f5c';
+  padCtx.lineWidth = 2.6; padCtx.lineCap = 'round'; padCtx.lineJoin = 'round'; padCtx.strokeStyle = '#0D1F73';
   padDrawn = false; show($('padPh'));
   if (padInit) return; padInit = true;
   let drawing = false, last = null;
   const pos = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
   cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e);
-    padCtx.beginPath(); padCtx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); padCtx.fillStyle = '#0b1f5c'; padCtx.fill(); padDrawn = true; show($('padPh'), false); });
+    padCtx.beginPath(); padCtx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); padCtx.fillStyle = '#0D1F73'; padCtx.fill(); padDrawn = true; show($('padPh'), false); });
   cv.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e);
     padCtx.beginPath(); padCtx.moveTo(last.x, last.y); padCtx.lineTo(p.x, p.y); padCtx.stroke(); last = p; });
   const end = () => { drawing = false; };
@@ -420,8 +567,8 @@ function trimmedSig(){
 function submitInfo(){
   const name = $('inName').value.trim(), date = $('inDate').value, err = $('infoErr');
   const msg = !name ? 'Please enter your name.' : !date ? 'Please pick a date.' : (!padDrawn && !info.sigPng) ? 'Please draw your signature.' : '';
-  if (msg){ err.textContent = msg; show(err); return; }
-  show(err, false);
+  if (msg){ err.textContent = msg; return; }
+  err.textContent = '';
   info.name = name; info.date = date;
   if (padDrawn){ const s = trimmedSig(); if (s){ info.sigPng = s.png; info.sigRatio = s.ratio; } }
   show($('infoModal'), false);
@@ -551,12 +698,12 @@ async function finish(){
     }
     const meta = { name: info.name, date: info.date, signedAt: new Date().toISOString(), version: n, basedOn: baseVer };
     try{ await upload(`signed/${DOC}/${n}.json`, new Blob([JSON.stringify(meta)], { type: 'application/json' }), 'application/json'); }catch(e){}
-    show($('signerView'), false); show($('doneView'));
-    $('doneInfo').textContent = `✅ Signed by ${info.name} · ${fmtStamp(meta.signedAt)}`;
+    show($('hdr'), false); show($('signerView'), false); show($('doneView')); window.scrollTo(0, 0);
+    $('doneInfo').innerHTML = `<b>Signed</b> by ${esc(info.name)}, ${fmtStamp(meta.signedAt)}`;
     $('againBtn').onclick = () => location.reload();
   }catch(e){
     alert('Could not submit: ' + e.message);
-    btn.disabled = false; btn.textContent = 'Finish & Submit';
+    btn.disabled = false; btn.textContent = 'Finish & submit';
   }
 }
 
