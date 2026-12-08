@@ -1,0 +1,108 @@
+# Argus e-Sign — deletes documents older than KEEP_HOURS from Supabase Storage.
+# Put this file in your repo at:  .github/workflows/esign-cleanup.yml
+# Add 2 repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL         e.g. https://abcdefgh.supabase.co
+#   SUPABASE_SECRET_KEY  Supabase "secret" key (sb_secret_...) or legacy service_role key
+#                        NEVER put this key in index.html.
+
+name: e-Sign cleanup
+
+on:
+  schedule:
+    - cron: '17 * * * *'   # every hour at :17 (UTC). GitHub may run it a bit late.
+  workflow_dispatch:        # "Run workflow" button for a manual run
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete expired documents
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          BUCKET: sign-docs
+          KEEP_HOURS: '24'
+        run: |
+          python3 - <<'EOF'
+          import os, json, urllib.request
+          from datetime import datetime, timezone
+
+          URL  = os.environ['SB_URL'].rstrip('/')
+          KEY  = os.environ['SB_KEY']
+          B    = os.environ['BUCKET']
+          KEEP = float(os.environ['KEEP_HOURS'])
+
+          def req(method, path, body=None):
+              h = {'apikey': KEY, 'Content-Type': 'application/json'}
+              if not KEY.startswith('sb_secret_'):
+                  h['Authorization'] = 'Bearer ' + KEY
+              data = json.dumps(body).encode() if body is not None else None
+              r = urllib.request.Request(URL + path, data=data, headers=h, method=method)
+              with urllib.request.urlopen(r) as resp:
+                  raw = resp.read()
+                  return json.loads(raw) if raw else None
+
+          def ls(prefix):
+              out, off = [], 0
+              while True:
+                  page = req('POST', f'/storage/v1/object/list/{B}',
+                             {'prefix': prefix, 'limit': 1000, 'offset': off,
+                              'sortBy': {'column': 'name', 'order': 'asc'}}) or []
+                  out += page
+                  if len(page) < 1000:
+                      return out
+                  off += 1000
+
+          def age_hours(item):
+              t = item.get('created_at') or item.get('updated_at')
+              dt = datetime.fromisoformat(t[:19]).replace(tzinfo=timezone.utc)
+              return (datetime.now(timezone.utc) - dt).total_seconds() / 3600
+
+          # original/<id>.pdf  (files have an id; folders have id = null)
+          originals = {i['name'][:-4]: i for i in ls('original')
+                       if i.get('id') and i['name'].endswith('.pdf')}
+          expired = {k for k, v in originals.items() if age_hours(v) > KEEP}
+
+          to_delete = [f'original/{k}.pdf' for k in expired]
+
+          # signed/<id>/<n>.pdf + .json — remove when the original is expired or gone
+          for folder in [i['name'] for i in ls('signed') if not i.get('id')]:
+              if folder in expired or folder not in originals:
+                  to_delete += [f'signed/{folder}/{f["name"]}'
+                                for f in ls(f'signed/{folder}') if f.get('id')]
+
+          print(f'{len(originals)} documents, {len(expired)} expired, {len(to_delete)} files to delete')
+          for i in range(0, len(to_delete), 500):
+              req('DELETE', f'/storage/v1/object/{B}', {'prefixes': to_delete[i:i + 500]})
+          print('Cleanup done')
+          EOF
+
+      - name: Keep Supabase awake (stops the 7-day free-plan pause)
+        env:
+          SB_URL: ${{ secrets.SUPABASE_URL }}
+          SB_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: |
+          python3 - <<'EOF'
+          import os, json, urllib.request
+          from datetime import datetime, timezone
+
+          URL = os.environ['SB_URL'].rstrip('/')
+          KEY = os.environ['SB_KEY']
+
+          def req(method, path, body=None, extra=None):
+              h = {'apikey': KEY, 'Content-Type': 'application/json'}
+              if not KEY.startswith('sb_secret_'):
+                  h['Authorization'] = 'Bearer ' + KEY
+              h.update(extra or {})
+              data = json.dumps(body).encode() if body is not None else None
+              r = urllib.request.Request(URL + path, data=data, headers=h, method=method)
+              with urllib.request.urlopen(r) as resp:
+                  raw = resp.read()
+                  return json.loads(raw) if raw else None
+
+          # write one row (always id = 1, so the table never grows), then read it back
+          now = datetime.now(timezone.utc).isoformat()
+          req('POST', '/rest/v1/keep_alive', {'id': 1, 'pinged_at': now},
+              {'Prefer': 'resolution=merge-duplicates,return=minimal'})
+          print('Keep-alive:', req('GET', '/rest/v1/keep_alive?select=*'))
+          EOF
