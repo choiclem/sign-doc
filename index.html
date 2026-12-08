@@ -157,7 +157,7 @@ body.signing{overflow:hidden;overscroll-behavior:none}
 .page canvas{display:block;width:100%;height:auto}
 .page.placing{cursor:crosshair;outline:3px solid rgba(245,130,32,.55)}
 .pno{position:absolute;right:6px;bottom:4px;font-size:11px;color:#999}
-.item{position:absolute;outline:1.5px dashed var(--pen);touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}
+.item{position:absolute;touch-action:none;cursor:move;user-select:none;-webkit-user-select:none}
 .item img{width:100%;height:100%;display:block;pointer-events:none}
 /* small handles that sit OUTSIDE the corners (never cover the signature);
    size follows the item, with an invisible bigger touch area */
@@ -167,7 +167,6 @@ body.signing{overflow:hidden;overscroll-behavior:none}
 .item .x{top:calc(var(--hs) * -1 - 2px);right:calc(var(--hs) * -1 - 2px);background:var(--stop);cursor:pointer}
 .item .rs{bottom:calc(var(--hs) * -1 - 2px);right:calc(var(--hs) * -1 - 2px);cursor:nwse-resize}
 .item:not(.sel) .x,.item:not(.sel) .rs{display:none}
-.item:not(.sel){outline-color:rgba(13,31,115,.35)}
 @media (pointer:coarse){
 }
 #bottombar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--surface);border-top:4px solid var(--orange);box-shadow:0 -3px 12px rgba(0,0,0,.18);padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
@@ -458,6 +457,7 @@ let info = blankSigner();   // the person signing right now
 let draft = null;           // the person being edited in the details sheet
 let signers = [];           // everyone who has entered details on this device
 let items = [], tool = null, selId = null, signedBlob = null;
+const sizeMul = {};   // per type (sig / name / date): size chosen this session, 1 = default
 
 function fitGap(){
   const t = $('signTop'), b = $('bottombar'), sc = $('pages'); if (!t || !t.offsetHeight) return;
@@ -707,11 +707,12 @@ function onPageClick(e, pi){
   const cx = (e.clientX - b.left) / k, cy = (e.clientY - b.top) / k;
   const f = pi.wPt / A4_W; // scale defaults to page size
   let it = { id: newId(), page: pi.idx, type: tool, signer: info.id };
-  if (tool === 'sig'){ it.src = info.sigPng; it.w = DEF.sigW * f; it.h = it.w / info.sigRatio; }
+  const mul = sizeMul[tool] || 1;   // last size the person chose for this kind of item
+  if (tool === 'sig'){ it.src = info.sigPng; it.w = DEF.sigW * f * mul; it.h = it.w / info.sigRatio; }
   else {
     let txt = tool === 'name' ? info.name : tool === 'date' ? fmtDate(info.date) : prompt('Text to add:', '');
     if (!txt) return;
-    const t = textImg(txt); it.src = t.png; it.h = DEF.textH * f; it.w = it.h * t.ratio; it.txt = txt;
+    const t = textImg(txt); it.src = t.png; it.h = DEF.textH * f * mul; it.w = it.h * t.ratio; it.txt = txt;
   }
   it.x = Math.max(0, Math.min(pi.wPt - it.w, cx - it.w / 2));
   it.y = Math.max(0, Math.min(pi.hPt - it.h, cy - it.h / 2));
@@ -760,7 +761,13 @@ function bindItem(el, it){
     }
     drawItem(it);
   };
-  const end = () => { mode = null; };
+  const end = () => {
+    if (mode === 'size'){   // keep this size for the next Sign / Name / Date placed in this session
+      const f = pageInfo[it.page].wPt / A4_W;
+      sizeMul[it.type] = it.type === 'sig' ? it.w / (DEF.sigW * f) : it.h / (DEF.textH * f);
+    }
+    mode = null;
+  };
   el.addEventListener('pointermove', move); rs.addEventListener('pointermove', move);
   el.addEventListener('pointerup', end); rs.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end); rs.addEventListener('pointercancel', end);
