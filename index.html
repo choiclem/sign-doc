@@ -67,7 +67,8 @@ header.top h2{font:700 21px/1.1 var(--cond);margin:0;flex:1;min-width:0}
 header.top h2 small{display:block;font:400 14px/1.35 var(--font);color:#CFCFCF;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Sections: full-bleed on phones, cards on wide screens */
-main{max-width:680px;margin:0 auto;padding:0 0 28px}
+main{max-width:680px;margin:0 auto;padding:0 0 28px;min-width:0}
+.sec-body{min-width:0}
 section.sec{background:var(--surface);border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:10px 0}
 .sec-head{background:var(--orange);color:#1a1a1a;padding:9px 16px;display:flex;align-items:baseline;gap:8px}
 .sec-head h3{font:700 19px/1.2 var(--cond);margin:0;flex:1}
@@ -95,15 +96,16 @@ section.sec{background:var(--surface);border-top:1px solid var(--line);border-bo
 .status{font-size:15px;font-weight:600;margin-top:10px;min-height:20px}
 .status.ok{color:var(--ok)} .status.bad{color:var(--stop)}
 .linkbox{word-break:break-all;background:var(--lock-bg);border:1.5px solid var(--line);border-radius:6px;padding:11px 12px;font-size:15px;color:var(--pen);margin-bottom:12px}
-.actions{display:grid;gap:10px;grid-template-columns:1fr 1fr}
-.doclist{display:grid;gap:10px}
-.doc{border:1.5px solid var(--line);border-radius:8px;padding:12px}
+.actions{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.doclist{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+.doc{min-width:0;border:1.5px solid var(--line);border-radius:8px;padding:12px}
 .doc .dh{display:flex;align-items:flex-start;gap:8px}
 .doc .nm{flex:1;min-width:0}
-.doc .nm b{display:block;font:700 17px/1.2 var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc .nm b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font:700 17px/1.2 var(--cond);overflow-wrap:anywhere}
 .doc .nm small{display:block;font-size:14px;color:var(--muted);margin-top:2px}
 .doc .db{display:flex;gap:8px;margin-top:10px}
-.doc .db .btn{flex:1}
+.doc .db .btn{flex:1;min-width:0}
+.doc .db:empty{display:none}
 .tag{flex:none;font-size:13px;font-weight:700;padding:3px 8px;border-radius:4px;background:var(--panel);color:var(--muted);white-space:nowrap}
 .tag.ok{background:var(--ok-bg);color:var(--ok)}
 .tag.exp{background:var(--stop-bg);color:var(--stop)}
