@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Argus e-Sign</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<style>
+/* ============================================================
+   CONFIG is in the script at the bottom (SUPABASE_URL / KEY)
+   ============================================================ */
+:root{--red:#c8102e;--ink:#1d1d1f;--mute:#6b6b70;--line:#d9d9de;--bg:#f2f2f5;--blue:#1d4ed8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+header{background:#fff;border-bottom:3px solid var(--red);padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:50}
+header b{font-size:18px;letter-spacing:.5px}
+header span{color:var(--mute);font-size:13px}
+.wrap{max-width:720px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+h2{font-size:17px;margin:0 0 12px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+input[type=text],input[type=date]{width:100%;padding:12px;font-size:16px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:12px 16px;font-size:15px;font-weight:600;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.small{padding:7px 10px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.full{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:28px 12px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--red);background:#fff5f6}
+.linkbox{word-break:break-all;background:var(--bg);padding:10px;border-radius:8px;font-size:14px;margin:8px 0}
+.doc{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.doc:first-child{border-top:0}
+.doc .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:12px;padding:3px 8px;border-radius:20px;background:#eee;color:var(--mute);white-space:nowrap}
+.tag.ok{background:#dcfce7;color:#166534}
+.hidden{display:none!important}
+.note{font-size:13px;color:var(--mute);line-height:1.5}
+.err{background:#fff1f2;color:#9f1239;padding:12px;border-radius:8px;font-size:14px;line-height:1.5}
+
+/* signature pad */
+.padwrap{border:1px solid var(--line);border-radius:8px;background:#fff;position:relative;touch-action:none}
+#pad{width:100%;height:180px;display:block;touch-action:none}
+.padwrap .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#bbb;pointer-events:none;font-size:15px}
+.padline{position:absolute;left:16px;right:16px;bottom:38px;border-bottom:1px solid #e3e3e3;pointer-events:none}
+
+/* overlay modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;display:flex;align-items:flex-end;justify-content:center}
+.modal .sheet{background:#fff;width:100%;max-width:560px;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:94vh;overflow:auto}
+@media(min-width:600px){.modal{align-items:center}.modal .sheet{border-radius:16px}}
+
+/* signing view */
+#toolbar{position:sticky;top:51px;z-index:40;background:#fff;border-bottom:1px solid var(--line);padding:8px;display:flex;gap:6px;overflow-x:auto}
+.tool{flex:0 0 auto;padding:9px 12px;border:1px solid var(--line);background:#fff;border-radius:20px;font-size:14px;font-weight:600;cursor:pointer;color:var(--ink)}
+.tool.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#hint{text-align:center;font-size:13px;color:var(--mute);padding:8px}
+#hint.act{color:var(--blue);font-weight:600}
+#pages{padding:8px 8px 120px}
+.page{position:relative;margin:0 auto 14px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.page canvas{display:block;width:100%;height:auto}
+.page.placing{cursor:crosshair;outline:3px solid rgba(29,78,216,.35)}
+.pno{position:absolute;right:6px;bottom:4px;font-size:11px;color:#999}
+.item{position:absolute;outline:1.5px dashed var(--blue);touch-action:none;cursor:move;user-select:none}
+.item img{width:100%;height:100%;display:block;pointer-events:none}
+.item .x,.item .rs{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1;touch-action:none}
+.item .x{top:-13px;right:-13px;background:var(--red);cursor:pointer}
+.item .rs{bottom:-13px;right:-13px;cursor:nwse-resize}
+.item:not(.sel) .x,.item:not(.sel) .rs{display:none}
+.item:not(.sel){outline-color:rgba(29,78,216,.35)}
+#bottombar{position:fixed;left:0;right:0;bottom:0;z-index:45;background:#fff;border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px}
+#bottombar .btn{flex:1}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.center{text-align:center}
+.banner{background:#dcfce7;color:#166534;padding:10px 12px;font-size:14px;display:flex;gap:8px;align-items:center;border-bottom:1px solid #bbf7d0}
+.banner small{color:#3f7a52}
+</style>
+</head>
+<body>
+<header><b>ARGUS</b><span id="hdrSub">e-Sign</span></header>
+
+<!-- =============== SENDER VIEW =============== -->
+<div id="senderView" class="wrap hidden">
+  <div id="cfgErr" class="err hidden" style="margin-bottom:14px">
+    <b>Setup needed.</b> Open this file and fill in <code>SUPABASE_URL</code> and <code>SUPABASE_KEY</code> at the top of the script.
+  </div>
+  <div class="card">
+    <h2>1. Upload a PDF to be signed</h2>
+    <div id="drop" class="drop">Tap to choose a PDF<br><small>or drag it here</small></div>
+    <input id="file" type="file" accept="application/pdf" class="hidden">
+    <div id="upStatus" class="note" style="margin-top:10px"></div>
+  </div>
+  <div id="linkCard" class="card hidden">
+    <h2>2. Send this link</h2>
+    <div id="linkOut" class="linkbox"></div>
+    <div class="row">
+      <button class="btn" id="copyBtn">Copy link</button>
+      <button class="btn sec" id="shareBtn">Share…</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+      <h2 style="margin:0">Sent documents</h2>
+      <button class="btn sec small" id="refreshBtn">Refresh</button>
+    </div>
+    <div id="docList"><div class="note">Nothing sent yet.</div></div>
+    <p class="note" style="margin-bottom:0">This list is saved on this device only. Files are deleted automatically 24 hours after upload — download signed copies before then.</p>
+  </div>
+</div>
+
+<!-- =============== SIGNER VIEW =============== -->
+<div id="signerView" class="hidden">
+  <div id="toolbar">
+    <button class="tool" data-t="sig">✍️ Signature</button>
+    <button class="tool" data-t="name">Name</button>
+    <button class="tool" data-t="date">Date</button>
+    <button class="tool" data-t="text">+ Text</button>
+    <button class="tool" id="editInfo" style="margin-left:auto">Edit details</button>
+  </div>
+  <div id="signedBanner" class="banner hidden"></div>
+  <div id="hint">Loading document…</div>
+  <div id="pages"></div>
+  <div id="bottombar">
+    <button class="btn" id="finishBtn" disabled>Finish &amp; Submit</button>
+  </div>
+</div>
+
+<!-- signer details modal -->
+<div id="infoModal" class="modal hidden">
+  <div class="sheet">
+    <h2 id="docTitle">Sign document</h2>
+    <label>Full name</label>
+    <input type="text" id="inName" autocomplete="name" placeholder="Your name">
+    <label>Date</label>
+    <input type="date" id="inDate">
+    <label>Signature <span style="float:right"><a href="#" id="clearPad" style="color:var(--red)">Clear</a></span></label>
+    <div class="padwrap"><canvas id="pad"></canvas><div class="padline"></div><div class="ph" id="padPh">Draw your signature here</div></div>
+    <div id="infoErr" class="err hidden" style="margin-top:10px"></div>
+    <button class="btn full" id="infoOk" style="margin-top:14px">Continue</button>
+  </div>
+</div>
+
+<!-- done -->
+<div id="doneView" class="wrap hidden">
+  <div class="card center">
+    <div style="font-size:44px">✅</div>
+    <h2>Signed &amp; saved</h2>
+    <p id="doneInfo" style="font-weight:600"></p>
+    <p class="note">The sender now has the signed copy. You can close this page.</p>
+    <button class="btn sec full" id="againBtn">Open document again</button>
+  </div>
+</div>
+
+<!-- error view -->
+<div id="errView" class="wrap hidden"><div class="err" id="errMsg"></div></div>
+
+<script>
+/* ======================= CONFIG ======================= */
+const SUPABASE_URL = 'https://eaytcvyiiwzfkjqujwyd.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-grRBw3oJlhogbrPlK_9Mg__nY5CkG1'; // public key — safe in the page
+const BUCKET       = 'sign-docs'; // Public bucket name
+const KEEP_HOURS   = 24;          // Must match KEEP_HOURS in the cleanup workflow (display only)
+
+/* Default sizes, in PDF points, for an A4 page (595 x 842 pt).
+   Other page sizes are scaled proportionally to page width. */
+const A4_W = 595.28;
+const DEF = { sigW: 150, textH: 15 }; // signature ~53 mm wide, text ~11 pt
+/* ====================================================== */
+
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const $ = id => document.getElementById(id);
+const show = (el, on = true) => el.classList.toggle('hidden', !on);
+const cfgOK = SUPABASE_URL && SUPABASE_KEY;
+
+function headers(ct){
+  const h = { apikey: SUPABASE_KEY };
+  if (!SUPABASE_KEY.startsWith('sb_publishable_')) h.Authorization = 'Bearer ' + SUPABASE_KEY;
+  if (ct) h['Content-Type'] = ct;
+  return h;
+}
+const pubUrl = p => `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${p}`;
+async function upload(path, blob, ct){
+  const r = await fetch(`${SUPABASE_URL}/storage/v1/object/${BUCKET}/${path}`, {
+    method: 'POST', headers: { ...headers(ct), 'x-upsert': 'false' }, body: blob
+  });
+  if (!r.ok){ let t = ''; try{ t = (await r.json()).message || ''; }catch(e){} throw new Error(`Upload failed (${r.status}) ${t}`); }
+}
+async function exists(path){
+  try{ const r = await fetch(pubUrl(path) + '?t=' + Date.now(), { method: 'HEAD', cache: 'no-store' }); return r.ok; }
+  catch(e){ return false; }
+}
+/* Signed versions are saved as signed/<id>/1.pdf, 2.pdf, ... (+ .json with who/when).
+   New files only — no overwrite — so the bucket only needs an INSERT policy. */
+async function latestVersion(id){ let n = 0; while (n < 100 && await exists(`signed/${id}/${n + 1}.pdf`)) n++; return n; }
+async function getMeta(id, n){
+  try{ const r = await fetch(pubUrl(`signed/${id}/${n}.json`) + '?t=' + Date.now(), { cache: 'no-store' }); return r.ok ? await r.json() : null; }
+  catch(e){ return null; }
+}
+async function getSignedBytes(id, n){
+  const r = await fetch(pubUrl(`signed/${id}/${n}.pdf`) + '?t=' + Date.now(), { cache: 'no-store' });
+  if (!r.ok) throw new Error('Could not load signed copy');
+  return new Uint8Array(await r.arrayBuffer());
+}
+const fmtStamp = iso => new Date(iso).toLocaleString('en-NZ', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function newId(){
+  if (crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '');
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
+function fail(msg){ ['senderView','signerView','doneView'].forEach(i => show($(i), false)); show($('infoModal'), false); $('errMsg').innerHTML = msg; show($('errView')); }
+function saveBlob(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+const params = new URLSearchParams(location.search);
+const DOC = params.get('doc');
+const DOCNAME = params.get('n') || 'document.pdf';
+
+/* ===================================================================
+   SENDER
+   =================================================================== */
+const LS = 'argus-esign-docs';
+const loadDocs = () => { try{ return JSON.parse(localStorage.getItem(LS)) || []; }catch(e){ return []; } };
+const saveDocs = d => { try{ localStorage.setItem(LS, JSON.stringify(d)); }catch(e){} };
+const linkFor = d => `${location.origin}${location.pathname}?doc=${d.id}&n=${encodeURIComponent(d.name)}`;
+
+function initSender(){
+  show($('senderView')); show($('cfgErr'), !cfgOK);
+  const drop = $('drop'), file = $('file');
+  drop.onclick = () => file.click();
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) doUpload(e.dataTransfer.files[0]); };
+  file.onchange = () => { if (file.files[0]) doUpload(file.files[0]); file.value = ''; };
+  $('copyBtn').onclick = async () => {
+    const t = $('linkOut').textContent;
+    try{ await navigator.clipboard.writeText(t); $('copyBtn').textContent = 'Copied ✓'; }
+    catch(e){ prompt('Copy this link:', t); }
+    setTimeout(() => $('copyBtn').textContent = 'Copy link', 1500);
+  };
+  $('shareBtn').onclick = () => {
+    const t = $('linkOut').textContent;
+    if (navigator.share) navigator.share({ title: 'Please sign', text: 'Please sign this document:', url: t }).catch(() => {});
+    else $('copyBtn').click();
+  };
+  $('refreshBtn').onclick = renderDocs;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderDocs(); });
+  renderDocs();
+}
+
+async function doUpload(f){
+  if (!cfgOK) return alert('Fill in SUPABASE_URL and SUPABASE_KEY first.');
+  if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) return alert('Please choose a PDF file.');
+  const st = $('upStatus'); st.textContent = 'Uploading ' + f.name + '…';
+  try{
+    const id = newId();
+    await upload(`original/${id}.pdf`, f, 'application/pdf');
+    const d = { id, name: f.name, created: new Date().toISOString() };
+    const docs = loadDocs(); docs.unshift(d); saveDocs(docs);
+    $('linkOut').textContent = linkFor(d); show($('linkCard'));
+    st.textContent = 'Uploaded ✓';
+    renderDocs();
+  }catch(e){ st.innerHTML = `<span style="color:#9f1239">${e.message}</span>`; }
+}
+
+async function renderDocs(){
+  const docs = loadDocs(), box = $('docList');
+  if (!docs.length){ box.innerHTML = '<div class="note">Nothing sent yet.</div>'; return; }
+  box.innerHTML = '';
+  for (const d of docs){
+    const row = document.createElement('div'); row.className = 'doc';
+    const dt = new Date(d.created).toLocaleDateString('en-NZ');
+    const left = KEEP_HOURS - (Date.now() - new Date(d.created)) / 3.6e6;
+    const expired = left <= 0;
+    row.innerHTML = `<div class="nm" title="${esc(d.name)}">${esc(d.name)}<br><small style="color:#888">Sent ${dt} · ${expired ? 'expired' : 'expires in ' + Math.ceil(left) + 'h'}</small></div>
+      <span class="tag">${expired ? 'Expired' : 'checking…'}</span>
+      ${expired ? '' : '<button class="btn sec small" data-a="copy">Link</button>'}
+      <button class="btn sec small" data-a="del" title="Remove from list">✕</button>`;
+    if (!expired) row.querySelector('[data-a=copy]').onclick = async () => {
+      try{ await navigator.clipboard.writeText(linkFor(d)); alert('Link copied'); }catch(e){ prompt('Copy this link:', linkFor(d)); }
+    };
+    row.querySelector('[data-a=del]').onclick = () => { if (confirm('Remove from this list? (The file stays in storage.)')){ saveDocs(loadDocs().filter(x => x.id !== d.id)); renderDocs(); } };
+    box.appendChild(row);
+    if (cfgOK && !expired) latestVersion(d.id).then(async n => {
+      const tag = row.querySelector('.tag');
+      if (!n){ tag.textContent = 'Waiting'; return; }
+      const m = await getMeta(d.id, n);
+      tag.className = 'tag ok'; tag.textContent = 'Signed' + (n > 1 ? ` ×${n}` : '');
+      if (m) row.querySelector('.nm small').textContent = `Signed by ${m.name} · ${fmtStamp(m.signedAt)} · expires in ${Math.ceil(left)}h`;
+      const b = document.createElement('button'); b.className = 'btn small'; b.textContent = '⬇ PDF';
+      b.onclick = async () => {
+        try{ saveBlob(new Blob([await getSignedBytes(d.id, n)], { type: 'application/pdf' }), d.name.replace(/\.pdf$/i, '') + ' - SIGNED.pdf'); }
+        catch(e){ alert(e.message); }
+      };
+      tag.after(b);
+    });
+  }
+}
+
+/* ===================================================================
+   SIGNER
+   =================================================================== */
+let pdfBytes = null, pdfDoc = null, pageInfo = [];   // pageInfo[i] = {wPt,hPt,el}
+let origBytes = null, ver = 0, baseVer = 0;          // ver = latest signed version, baseVer = version being shown (0 = original)
+let info = { name: '', date: '', sigPng: null, sigRatio: 3 };
+let items = [], tool = null, selId = null, signedBlob = null;
+
+async function initSigner(){
+  $('hdrSub').textContent = DOCNAME;
+  if (!cfgOK) return fail('This signing page is not configured yet.');
+  show($('signerView'));
+  try{
+    const r = await fetch(pubUrl(`original/${DOC}.pdf`));
+    if (!r.ok) throw new Error('not found');
+    origBytes = new Uint8Array(await r.arrayBuffer());
+  }catch(e){ return fail('This link has expired or the document was not found.<br><small>Documents are kept for 24 hours. Please ask the sender for a new link.</small>'); }
+
+  // If already signed: open the latest signed version so more can be added on top
+  ver = await latestVersion(DOC);
+  pdfBytes = origBytes; baseVer = 0;
+  if (ver){ try{ pdfBytes = await getSignedBytes(DOC, ver); baseVer = ver; }catch(e){} }
+
+  pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+  await renderPages();
+  showBanner();
+  $('hint').textContent = 'Tap a button above, then tap where it should go.';
+  $('docTitle').textContent = DOCNAME;
+  openInfo();
+
+  document.querySelectorAll('.tool[data-t]').forEach(b => b.onclick = () => setTool(tool === b.dataset.t ? null : b.dataset.t));
+  $('editInfo').onclick = openInfo;
+  $('finishBtn').onclick = finish;
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(rerender, 250); });
+}
+
+async function renderPages(){
+  const box = $('pages'); box.innerHTML = ''; pageInfo = [];
+  const avail = Math.min(box.clientWidth - 16, 900);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+  for (let i = 1; i <= pdfDoc.numPages; i++){
+    const pg = await pdfDoc.getPage(i);
+    const vp1 = pg.getViewport({ scale: 1 });
+    const scale = avail / vp1.width;
+    const vp = pg.getViewport({ scale: scale * dpr });
+    const wrap = document.createElement('div'); wrap.className = 'page';
+    wrap.style.width = avail + 'px';
+    const cv = document.createElement('canvas'); cv.width = vp.width; cv.height = vp.height;
+    wrap.appendChild(cv);
+    const no = document.createElement('div'); no.className = 'pno'; no.textContent = `Page ${i} / ${pdfDoc.numPages}`; wrap.appendChild(no);
+    box.appendChild(wrap);
+    await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+    const pi = { wPt: vp1.width, hPt: vp1.height, el: wrap, idx: i - 1 };
+    pageInfo.push(pi);
+    wrap.addEventListener('click', e => onPageClick(e, pi));
+  }
+}
+async function showBanner(){
+  const b = $('signedBanner');
+  if (!ver){ show(b, false); return; }
+  const m = await getMeta(DOC, ver);
+  b.innerHTML = `<span style="flex:1">✅ <b>Signed</b>${m ? ` by ${esc(m.name)} · ${fmtStamp(m.signedAt)}` : ''}${ver > 1 ? ` (${ver} times)` : ''}<br>
+    <small>${baseVer ? 'Showing the signed copy. You can add to it and sign again.' : 'Showing the unsigned original.'}</small></span>
+    <button class="btn sec small" id="swapBase">${baseVer ? 'Use original' : 'Use signed'}</button>`;
+  show(b);
+  $('swapBase').onclick = swapBase;
+}
+async function swapBase(){
+  if (items.length && !confirm('Items you placed will be removed. Continue?')) return;
+  items = []; selId = null; updFinish();
+  try{
+    if (baseVer){ pdfBytes = origBytes; baseVer = 0; }
+    else { pdfBytes = await getSignedBytes(DOC, ver); baseVer = ver; }
+  }catch(e){ return alert(e.message); }
+  pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+  await renderPages(); setTool(null); showBanner();
+}
+async function rerender(){ if (!pdfDoc) return; await renderPages(); items.forEach(drawItem); }
+const pxPerPt = pi => pi.el.clientWidth / pi.wPt;
+
+/* ---------- details modal + signature pad ---------- */
+let padCtx, padDrawn = false, padInit = false;
+function openInfo(){
+  show($('infoModal'));
+  $('inName').value = info.name;
+  if (!info.date){ const d = new Date(); $('inDate').value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+  else $('inDate').value = info.date;
+  setupPad();
+}
+function setupPad(){
+  const cv = $('pad'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  padCtx = cv.getContext('2d'); padCtx.scale(dpr, dpr);
+  padCtx.lineWidth = 2.6; padCtx.lineCap = 'round'; padCtx.lineJoin = 'round'; padCtx.strokeStyle = '#0b1f5c';
+  padDrawn = false; show($('padPh'));
+  if (padInit) return; padInit = true;
+  let drawing = false, last = null;
+  const pos = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e);
+    padCtx.beginPath(); padCtx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); padCtx.fillStyle = '#0b1f5c'; padCtx.fill(); padDrawn = true; show($('padPh'), false); });
+  cv.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e);
+    padCtx.beginPath(); padCtx.moveTo(last.x, last.y); padCtx.lineTo(p.x, p.y); padCtx.stroke(); last = p; });
+  const end = () => { drawing = false; };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  $('clearPad').onclick = e => { e.preventDefault(); padCtx.clearRect(0, 0, cv.width, cv.height); padDrawn = false; show($('padPh')); };
+  $('infoOk').onclick = submitInfo;
+}
+function trimmedSig(){
+  const cv = $('pad'), ctx = cv.getContext('2d'), { width: w, height: h } = cv;
+  const d = ctx.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = 0, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 10){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) return null;
+  const pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w, x1 + pad); y1 = Math.min(h, y1 + pad);
+  const out = document.createElement('canvas'); out.width = x1 - x0; out.height = y1 - y0;
+  out.getContext('2d').drawImage(cv, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return { png: out.toDataURL('image/png'), ratio: out.width / out.height };
+}
+function submitInfo(){
+  const name = $('inName').value.trim(), date = $('inDate').value, err = $('infoErr');
+  const msg = !name ? 'Please enter your name.' : !date ? 'Please pick a date.' : (!padDrawn && !info.sigPng) ? 'Please draw your signature.' : '';
+  if (msg){ err.textContent = msg; show(err); return; }
+  show(err, false);
+  info.name = name; info.date = date;
+  if (padDrawn){ const s = trimmedSig(); if (s){ info.sigPng = s.png; info.sigRatio = s.ratio; } }
+  show($('infoModal'), false);
+  // update items already placed
+  items.forEach(it => {
+    if (it.type === 'sig'){ it.src = info.sigPng; it.h = it.w / info.sigRatio; }
+    if (it.type === 'name' || it.type === 'date'){ const t = textImg(it.type === 'name' ? info.name : fmtDate(info.date)); const h = it.h; it.src = t.png; it.w = h * t.ratio; }
+    drawItem(it);
+  });
+  setTool('sig');
+}
+function fmtDate(iso){ const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+
+/* text -> PNG (works for any language/script) */
+function textImg(txt){
+  const H = 96, font = `${Math.round(H * 0.72)}px Helvetica, Arial, sans-serif`;
+  const c = document.createElement('canvas'), x = c.getContext('2d'); x.font = font;
+  const w = Math.ceil(x.measureText(txt).width) + 8;
+  c.width = Math.max(w, 10); c.height = H;
+  x.font = font; x.fillStyle = '#000'; x.textBaseline = 'middle'; x.fillText(txt, 4, H / 2 + 2);
+  return { png: c.toDataURL('image/png'), ratio: c.width / c.height };
+}
+
+/* ---------- tools & placing ---------- */
+function setTool(t){
+  tool = t;
+  document.querySelectorAll('.tool[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  pageInfo.forEach(p => p.el.classList.toggle('placing', !!t));
+  const h = $('hint'); h.classList.toggle('act', !!t);
+  h.textContent = t ? `Tap on the document to place the ${({ sig: 'signature', name: 'name', date: 'date', text: 'text' })[t]}.` : 'Drag to move · corner ⤡ to resize · ✕ to delete';
+}
+function onPageClick(e, pi){
+  if (e.target.closest('.item')) return;
+  if (!tool){ select(null); return; }
+  if (tool === 'sig' && !info.sigPng) return openInfo();
+  const b = pi.el.getBoundingClientRect(), k = pxPerPt(pi);
+  const cx = (e.clientX - b.left) / k, cy = (e.clientY - b.top) / k;
+  const f = pi.wPt / A4_W; // scale defaults to page size
+  let it = { id: newId(), page: pi.idx, type: tool };
+  if (tool === 'sig'){ it.src = info.sigPng; it.w = DEF.sigW * f; it.h = it.w / info.sigRatio; }
+  else {
+    let txt = tool === 'name' ? info.name : tool === 'date' ? fmtDate(info.date) : prompt('Text to add:', '');
+    if (!txt) return;
+    const t = textImg(txt); it.src = t.png; it.h = DEF.textH * f; it.w = it.h * t.ratio; it.txt = txt;
+  }
+  it.x = Math.max(0, Math.min(pi.wPt - it.w, cx - it.w / 2));
+  it.y = Math.max(0, Math.min(pi.hPt - it.h, cy - it.h / 2));
+  items.push(it); drawItem(it); select(it.id); setTool(null); updFinish();
+}
+function select(id){ selId = id; document.querySelectorAll('.item').forEach(el => el.classList.toggle('sel', el.dataset.id === id)); }
+function updFinish(){ $('finishBtn').disabled = !items.some(i => i.type === 'sig'); }
+
+function drawItem(it){
+  const pi = pageInfo[it.page]; if (!pi) return;
+  let el = pi.el.querySelector(`.item[data-id="${it.id}"]`);
+  if (!el){
+    el = document.createElement('div'); el.className = 'item'; el.dataset.id = it.id;
+    el.innerHTML = '<img alt=""><div class="x">✕</div><div class="rs">⤡</div>';
+    pi.el.appendChild(el); bindItem(el, it);
+  }
+  const k = pxPerPt(pi);
+  el.style.left = it.x * k + 'px'; el.style.top = it.y * k + 'px';
+  el.style.width = it.w * k + 'px'; el.style.height = it.h * k + 'px';
+  const img = el.querySelector('img'); if (img.src !== it.src) img.src = it.src;
+  el.classList.toggle('sel', it.id === selId);
+}
+function bindItem(el, it){
+  el.querySelector('.x').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault();
+    items = items.filter(i => i.id !== it.id); el.remove(); updFinish(); });
+  const rs = el.querySelector('.rs');
+  let mode = null, sx, sy, ox, oy, ow, oh;
+  const start = (e, m) => { e.stopPropagation(); e.preventDefault(); select(it.id); mode = m;
+    sx = e.clientX; sy = e.clientY; ox = it.x; oy = it.y; ow = it.w; oh = it.h; e.target.setPointerCapture(e.pointerId); };
+  el.addEventListener('pointerdown', e => { if (e.target === rs) return; start(e, 'move'); });
+  rs.addEventListener('pointerdown', e => start(e, 'size'));
+  const move = e => {
+    if (!mode) return; e.preventDefault();
+    const pi = pageInfo[it.page], k = pxPerPt(pi), dx = (e.clientX - sx) / k, dy = (e.clientY - sy) / k;
+    if (mode === 'move'){
+      it.x = Math.max(0, Math.min(pi.wPt - it.w, ox + dx));
+      it.y = Math.max(0, Math.min(pi.hPt - it.h, oy + dy));
+    } else { // keep aspect ratio
+      const r = ow / oh; let w = Math.max(20, ow + Math.max(dx, dy * r));
+      w = Math.min(w, pi.wPt - it.x, (pi.hPt - it.y) * r);
+      it.w = w; it.h = w / r;
+    }
+    drawItem(it);
+  };
+  const end = () => { mode = null; };
+  el.addEventListener('pointermove', move); rs.addEventListener('pointermove', move);
+  el.addEventListener('pointerup', end); rs.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end); rs.addEventListener('pointercancel', end);
+}
+
+/* ---------- finish: stamp into PDF + upload ---------- */
+async function finish(){
+  if (!items.some(i => i.type === 'sig')) return;
+  if (!confirm('Submit the signed document? You can\'t change it after this.')) return;
+  const btn = $('finishBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Saving…';
+  try{
+    const doc = await PDFLib.PDFDocument.load(pdfBytes);
+    const pages = doc.getPages(), cache = {};
+    for (const it of items){
+      const pg = pages[it.page];
+      const png = cache[it.src] || (cache[it.src] = await doc.embedPng(it.src));
+      const { x: cx, y: cy, width: cw, height: ch } = pg.getCropBox();
+      const rot = (pg.getRotation().angle % 360 + 360) % 360;
+      let x = it.x, yTop = it.y;
+      if (rot === 0){
+        pg.drawImage(png, { x: cx + x, y: cy + ch - yTop - it.h, width: it.w, height: it.h });
+      } else if (rot === 90){
+        pg.drawImage(png, { x: cx + yTop + it.h, y: cy + x, width: it.w, height: it.h, rotate: PDFLib.degrees(90) });
+      } else if (rot === 180){
+        pg.drawImage(png, { x: cx + cw - x, y: cy + yTop + it.h, width: it.w, height: it.h, rotate: PDFLib.degrees(180) });
+      } else { // 270
+        pg.drawImage(png, { x: cx + cw - yTop - it.h, y: cy + ch - x, width: it.w, height: it.h, rotate: PDFLib.degrees(270) });
+      }
+    }
+    doc.setModificationDate(new Date());
+    const out = await doc.save();
+    signedBlob = new Blob([out], { type: 'application/pdf' });
+    // save as the next version number (retry if someone else saved at the same moment)
+    let n = (await latestVersion(DOC)) + 1, tries = 0;
+    while (true){
+      try{ await upload(`signed/${DOC}/${n}.pdf`, signedBlob, 'application/pdf'); break; }
+      catch(e){ if (/(409|exists|Duplicate)/i.test(e.message) && tries++ < 5){ n++; continue; } throw e; }
+    }
+    const meta = { name: info.name, date: info.date, signedAt: new Date().toISOString(), version: n, basedOn: baseVer };
+    try{ await upload(`signed/${DOC}/${n}.json`, new Blob([JSON.stringify(meta)], { type: 'application/json' }), 'application/json'); }catch(e){}
+    show($('signerView'), false); show($('doneView'));
+    $('doneInfo').textContent = `✅ Signed by ${info.name} · ${fmtStamp(meta.signedAt)}`;
+    $('againBtn').onclick = () => location.reload();
+  }catch(e){
+    alert('Could not submit: ' + e.message);
+    btn.disabled = false; btn.textContent = 'Finish & Submit';
+  }
+}
+
+/* ===================================================================
+   START
+   =================================================================== */
+if (DOC){ if (!/^[a-f0-9]{16,64}$/i.test(DOC)) fail('Invalid link.'); else initSigner(); }
+else initSender();
+</script>
+</body>
+</html>
