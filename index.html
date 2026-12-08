@@ -219,7 +219,7 @@ body.signing{overflow:hidden;overscroll-behavior:none}
     <div class="sec-head dark"><h3>Signed documents</h3><button class="linkbtn" id="refreshBtn" type="button">Refresh</button></div>
     <div class="sec-body">
       <div id="docList" class="doclist"><div class="note">Nothing sent yet.</div></div>
-      <div class="hint">Saved on this device only. Documents and this list are cleared 24 hours after upload — download signed copies before then.</div>
+      <div class="hint">Shared list — the same on every phone and PC. Documents and this list are cleared 24 hours after upload — download signed copies before then.</div>
     </div>
   </section>
 </main>
@@ -354,9 +354,30 @@ const FROM = (params.get('f') || '').trim().slice(0, 50);
 /* ===================================================================
    SENDER
    =================================================================== */
-const LS = 'argus-esign-docs';
-const loadDocs = () => { try{ return JSON.parse(localStorage.getItem(LS)) || []; }catch(e){ return []; } };
-const saveDocs = d => { try{ localStorage.setItem(LS, JSON.stringify(d)); }catch(e){} };
+/* The document list lives in Supabase (table esign_docs), so it survives refresh
+   and shows the same on every phone / PC. */
+async function db(method, query, body, prefer){
+  const h = headers('application/json'); if (prefer) h.Prefer = prefer;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/esign_docs${query || ''}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  if (!r.ok){ let t = ''; try{ const j = await r.json(); t = j.message || j.hint || ''; }catch(e){} throw new Error(`List ${method === 'GET' ? 'load' : 'save'} failed (${r.status}) ${t}`); }
+  return method === 'GET' ? r.json() : null;
+}
+const toDoc = r => ({ id: r.id, name: r.name, from: r.sender || '', created: r.created_at });
+async function loadDocs(){
+  const since = new Date(Date.now() - KEEP_HOURS * 3.6e6).toISOString();
+  return (await db('GET', `?select=*&created_at=gt.${encodeURIComponent(since)}&order=created_at.desc&limit=500`)).map(toDoc);
+}
+// one-time: move anything this browser had listed locally (older version) up to Supabase
+async function migrateLocal(){
+  let old = [];
+  try{ old = JSON.parse(localStorage.getItem('argus-esign-docs')) || []; }catch(e){}
+  old = old.filter(d => Date.now() - new Date(d.created) < KEEP_HOURS * 3.6e6);
+  if (old.length){
+    try{ await db('POST', '?on_conflict=id', old.map(d => ({ id: d.id, name: d.name, sender: d.from || null, created_at: d.created })), 'resolution=ignore-duplicates,return=minimal'); }
+    catch(e){ return; }   // keep the local copy and try again next time
+  }
+  try{ localStorage.removeItem('argus-esign-docs'); }catch(e){}
+}
 const linkFor = d => `${location.origin}${location.pathname}?doc=${d.id}&n=${encodeURIComponent(d.name)}${d.from ? '&f=' + encodeURIComponent(d.from) : ''}`;
 
 function initSender(){
@@ -382,7 +403,7 @@ function initSender(){
   };
   $('refreshBtn').onclick = renderDocs;
   document.addEventListener('visibilitychange', () => { if (!document.hidden) renderDocs(); });
-  renderDocs();
+  (cfgOK ? migrateLocal() : Promise.resolve()).then(renderDocs);
 }
 
 function needFrom(){
@@ -400,7 +421,7 @@ async function doUpload(f){
     const id = newId();
     await upload(`original/${id}.pdf`, f, 'application/pdf');
     const d = { id, name: f.name, from, created: new Date().toISOString() };
-    const docs = loadDocs(); docs.unshift(d); saveDocs(docs);
+    await db('POST', '', { id: d.id, name: d.name, sender: d.from, created_at: d.created }, 'return=minimal');
     $('linkOut').textContent = linkFor(d); show($('linkCard'));
     st.className = 'status ok'; st.textContent = 'Uploaded ✓ ' + f.name;
     $('fromName').value = '';
@@ -409,11 +430,11 @@ async function doUpload(f){
 }
 
 async function renderDocs(){
-  // drop entries older than KEEP_HOURS — their files are gone from storage too
-  const all = loadDocs();
-  const docs = all.filter(d => Date.now() - new Date(d.created) < KEEP_HOURS * 3.6e6);
-  if (docs.length !== all.length) saveDocs(docs);
   const box = $('docList');
+  if (!cfgOK) return;
+  let docs;
+  try{ docs = await loadDocs(); }
+  catch(e){ box.innerHTML = `<div class="issues">Could not load the list. ${esc(e.message)}</div>`; return; }
   if (!docs.length){ box.innerHTML = '<div class="note">Nothing sent yet.</div>'; return; }
   box.innerHTML = '';
   for (const d of docs){
@@ -423,12 +444,10 @@ async function renderDocs(){
     const expired = left <= 0;
     row.innerHTML = `<div class="dh"><div class="nm"><b title="${esc(d.name)}">${esc(d.name)}</b><small>${d.from ? '<strong>Sent by ' + esc(d.from) + '</strong> · ' : 'Sent '}${dt} · ${expired ? 'expired' : 'expires in ' + Math.ceil(left) + 'h'}</small></div>
       <span class="tag${expired ? ' exp' : ''}">${expired ? 'Expired' : 'Checking…'}</span></div>
-      <div class="db">${expired ? '' : '<button class="btn btn-ghost btn-sm" data-a="copy" type="button">Copy link</button>'}</div>
-      <button class="rm" data-a="del" type="button">Remove from list</button>`;
+      <div class="db">${expired ? '' : '<button class="btn btn-ghost btn-sm" data-a="copy" type="button">Copy link</button>'}</div>`;
     if (!expired) row.querySelector('[data-a=copy]').onclick = async () => {
       try{ await navigator.clipboard.writeText(linkFor(d)); toast('Link copied'); }catch(e){ prompt('Copy this link:', linkFor(d)); }
     };
-    row.querySelector('[data-a=del]').onclick = () => { if (confirm('Remove from this list? (The file stays in storage.)')){ saveDocs(loadDocs().filter(x => x.id !== d.id)); renderDocs(); } };
     box.appendChild(row);
     if (cfgOK && !expired) latestVersion(d.id).then(async n => {
       const tag = row.querySelector('.tag');
