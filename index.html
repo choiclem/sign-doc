@@ -655,20 +655,63 @@ function openInfo(mode = 'edit'){
   if (draft.sigPng) $('padPh').textContent = 'Signature saved — draw again to replace it';
   else $('padPh').textContent = 'Sign here';
 }
+/* Pen-like ink: smooth curves, thinner when the stroke is fast, thicker when slow
+   (like a real ballpoint/fountain pen), real pen pressure used when the device gives it. */
+const INK = '#0D1F73', PEN_MIN = 1.1, PEN_MAX = 3.6;
 function setupPad(){
   const cv = $('pad'), r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
   cv.width = r.width * dpr; cv.height = r.height * dpr;
-  padCtx = cv.getContext('2d'); padCtx.scale(dpr, dpr);
-  padCtx.lineWidth = 2.6; padCtx.lineCap = 'round'; padCtx.lineJoin = 'round'; padCtx.strokeStyle = '#0D1F73';
+  padCtx = cv.getContext('2d'); padCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  padCtx.lineCap = 'round'; padCtx.lineJoin = 'round'; padCtx.strokeStyle = INK; padCtx.fillStyle = INK;
   padDrawn = false; show($('padPh'));
   if (padInit) return; padInit = true;
-  let drawing = false, last = null;
-  const pos = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-  cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e);
-    padCtx.beginPath(); padCtx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); padCtx.fillStyle = '#0D1F73'; padCtx.fill(); padDrawn = true; show($('padPh'), false); });
-  cv.addEventListener('pointermove', e => { if (!drawing) return; e.preventDefault(); const p = pos(e);
-    padCtx.beginPath(); padCtx.moveTo(last.x, last.y); padCtx.lineTo(p.x, p.y); padCtx.stroke(); last = p; });
-  const end = () => { drawing = false; };
+
+  let drawing = false, pts = [], lastW = 0, vel = 0;
+  const pos = e => { const b = cv.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top, t: e.timeStamp || performance.now(), p: e.pressure }; };
+  const widthFor = (a, b) => {
+    const dt = Math.max(1, b.t - a.t), d = Math.hypot(b.x - a.x, b.y - a.y);
+    vel = 0.7 * (d / dt) + 0.3 * vel;                                   // smoothed speed, px/ms
+    let w = Math.max(PEN_MIN, PEN_MAX - vel * 1.6);                      // fast = thin
+    if (b.p && b.p !== 0.5 && b.p > 0) w = PEN_MIN + (PEN_MAX - PEN_MIN) * Math.min(1, b.p * 1.4); // stylus pressure
+    return lastW ? lastW * 0.6 + w * 0.4 : w;                            // no sudden jumps
+  };
+  // draw one curve segment as a filled band so the width can change along it
+  const segment = (p0, p1, p2, w0, w1) => {
+    const steps = Math.max(2, Math.ceil(Math.hypot(p2.x - p0.x, p2.y - p0.y) / 1.5));
+    for (let i = 1; i <= steps; i++){
+      const t = i / steps, u = 1 - t;
+      const x = u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x;
+      const y = u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y;
+      padCtx.beginPath(); padCtx.arc(x, y, (w0 + (w1 - w0) * t) / 2, 0, Math.PI * 2); padCtx.fill();
+    }
+  };
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true;
+    const p = pos(e); pts = [p]; vel = 0; lastW = (PEN_MIN + PEN_MAX) / 2;
+    padCtx.beginPath(); padCtx.arc(p.x, p.y, lastW / 2.4, 0, Math.PI * 2); padCtx.fill();
+    padDrawn = true; show($('padPh'), false);
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drawing) return; e.preventDefault();
+    const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];   // all the points the finger passed, not just one per frame
+    for (const ev of (evs.length ? evs : [e])){
+      const p = pos(ev), prev = pts[pts.length - 1];
+      if (Math.hypot(p.x - prev.x, p.y - prev.y) < 0.8) continue;
+      pts.push(p);
+      if (pts.length < 3) continue;
+      const [a, b, c] = pts.slice(-3), w = widthFor(b, c);
+      segment(mid(a, b), b, mid(b, c), lastW, w); lastW = w;
+    }
+  });
+  const end = () => {
+    if (drawing && pts.length >= 2){                                     // finish the tail with a light taper
+      const a = pts[pts.length - 2], b = pts[pts.length - 1];
+      segment(mid(a, b), b, b, lastW, Math.max(PEN_MIN * 0.8, lastW * 0.6));
+    }
+    drawing = false; pts = [];
+  };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
   $('clearPad').onclick = e => { e.preventDefault(); padCtx.clearRect(0, 0, cv.width, cv.height); padDrawn = false; show($('padPh')); };
   $('infoOk').onclick = submitInfo;
